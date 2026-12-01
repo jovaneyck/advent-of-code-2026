@@ -31,7 +31,7 @@ let example =
     |> List.ofSeq
 
 let solve (input : string seq) =
-    input |> Seq.groupBy id |> Seq.sortBy (snd >> Seq.length) |> Seq.map fst |> Seq.take 3 |> Seq.map int |> Seq.reduce (*)
+    input |> Seq.countBy int |> Seq.sortBy snd |> Seq.take 3 |> Seq.map fst |> Seq.reduce (*)
 
 input |> solve
 
