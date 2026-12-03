@@ -2,8 +2,7 @@
 open Swensen.Unquote
 
 let input =
-    System.IO.File.ReadAllLines $"{__SOURCE_DIRECTORY__}\input.txt"
-    |> List.ofSeq    
+    System.IO.File.ReadAllText $"{__SOURCE_DIRECTORY__}\input.txt"
     
 let parse (example : string) =
     example.Split("\n")
@@ -44,6 +43,22 @@ let run () =
                 .##.#"""
                 |> parse
                 |> solve = 1 @>
+    test <@ """#.#.#
+                .....
+                #.#.#
+                .....
+                #.#.#"""
+                |> parse
+                |> solve = 5 @>
+    test <@ """#####
+                #####
+                #####
+                #####
+                #####"""
+                |> parse
+                |> solve = 30 @>
     printfn "...done!"
 
 run ()
+
+input |> parse |> solve
