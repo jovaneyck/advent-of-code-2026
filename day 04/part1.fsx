@@ -5,11 +5,6 @@ let input =
     System.IO.File.ReadAllLines $"{__SOURCE_DIRECTORY__}\input.txt"
     |> List.ofSeq
 
-let example =
-    """hehe""".Split("\n")
-    |> Array.map (fun s -> s.Trim())
-    |> List.ofSeq
-
 let solveSingle (barcode : char list) =
     seq {
         for p in 1 .. barcode.Length do
