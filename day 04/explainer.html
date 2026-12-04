@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Day 4 – Perilous Pier: explainer</title>
+<style>
+  :root { --bg:#0f0f23; --fg:#cccccc; --dim:#666; --ok:#00cc00; --bad:#ff4444; --accent:#ffff66; }
+  body { background:var(--bg); color:var(--fg); font-family: "Source Code Pro", Consolas, monospace; max-width: 860px; margin: 2rem auto; padding: 0 1rem; line-height:1.5; }
+  h1, h2 { color: var(--ok); font-weight: normal; }
+  h1 { text-shadow: 0 0 5px var(--ok); }
+  code { color: var(--accent); }
+  .controls { display:flex; gap:1rem; align-items:center; flex-wrap:wrap; margin: 1rem 0; }
+  input[type=text] { background:#10101a; color:var(--fg); border:1px solid #333; padding:.3rem .5rem; font: inherit; width: 18rem; }
+  button { background:#10101a; color:var(--ok); border:1px solid #333; font: inherit; padding:.2rem .7rem; cursor:pointer; }
+  button:hover { border-color: var(--ok); }
+  .grid { display:inline-grid; gap:4px; margin: .5rem 0 1rem; }
+  .cell { width:2.2rem; height:2.2rem; display:flex; align-items:center; justify-content:center; border-radius:4px; font-weight:bold; color:#111; position:relative; }
+  .cell small { position:absolute; top:1px; left:3px; font-size:.55rem; color:#0008; font-weight:normal; }
+  .q { background:#2a2a3a; color:#777; }
+  .q small { color:#555; }
+  .r { background:#e74c3c; } .o { background:#e67e22; } .y { background:#f1c40f; }
+  .g { background:#2ecc71; } .b { background:#3498db; } .v { background:#9b59b6; }
+  .colhead { text-align:center; font-size:.8rem; padding-top:.2rem; }
+  .colhead.okc { color: var(--ok); } .colhead.badc { color: var(--bad); }
+  .badcol { outline: 2px solid var(--bad); outline-offset: 1px; }
+  .verdict { font-size: 1.1rem; }
+  .verdict.ok { color: var(--ok); } .verdict.bad { color: var(--bad); }
+  ol li { margin-bottom: .4rem; }
+  .examples button { margin-right:.3rem; }
+  details { border:1px solid #333; padding:.5rem 1rem; margin: 1rem 0; }
+  summary { cursor:pointer; color: var(--ok); }
+  details ul li { margin-bottom: .4rem; }
+</style>
+</head>
+<body>
+<h1>--- Day 4: Perilous Pier ---</h1>
+
+<h2>The idea</h2>
+<ol>
+  <li>If the instructions have length <code>p</code>, instruction <code>k</code> prints every position <code>i</code> with <code>i mod p = k</code>.</li>
+  <li>Wrap the barcode into rows of width <code>p</code>. Each <em>column</em> is printed by one instruction.</li>
+  <li>A column is fine if it has at most one distinct known color. <code>?</code> matches anything.</li>
+  <li><code>p</code> is valid if every column is fine. <code>p = length</code> always works.</li>
+  <li>Validity isn't monotonic, so count up from <code>p = 1</code>. The first valid <code>p</code> is the answer.</li>
+</ol>
+
+<details>
+  <summary>Learn more: the math behind it</summary>
+  <p>This is the <strong>minimal period</strong> problem from <em>combinatorics on words</em> (stringology).</p>
+  <ul>
+    <li><strong>Period of a string</strong>: <code>p</code> is a period of <code>s</code> if <code>s[i] = s[i+p]</code> for all valid <code>i</code>, so <code>s</code> is a prefix of the instructions repeated forever. Without wildcards, the KMP prefix function gives the minimal period in O(n): <code>p = n − π[n−1]</code>.</li>
+    <li><strong>Partial words</strong> (Berstel &amp; Boasson, 1999; Blanchet-Sadri, <em>Algorithmic Combinatorics on Partial Words</em>): strings with "holes", our <code>?</code>. There are two kinds of period:
+      <ul>
+        <li><em>Weak period</em>: only <code>s[i]</code> and <code>s[i+p]</code> must be compatible.</li>
+        <li><em>Strong period</em>: <em>all</em> positions congruent mod <code>p</code> must be compatible. This is what the puzzle asks for.</li>
+      </ul>
+      The difference matters because compatibility isn't transitive: in <code>r?b</code>, <code>r~?</code> and <code>?~b</code>, yet <code>r≁b</code>. That's also why KMP doesn't carry over directly.
+    </li>
+    <li><strong>Fine &amp; Wilf theorem</strong>: if a word of length ≥ <code>p + q − gcd(p,q)</code> has periods <code>p</code> and <code>q</code>, then it also has period <code>gcd(p,q)</code>. Partial words have generalized versions of it. This is how the periods of one word relate to each other. (A multiple of a valid period is trivially valid too, but validity is not monotonic in <code>p</code>.)</li>
+    <li><strong>Wildcard matching with FFT</strong> (Fischer &amp; Paterson, 1974; Clifford &amp; Clifford, 2007): sub-quadratic ways to test every <code>p</code> at once. Not needed for this puzzle, where brute force over <code>p</code> is fast enough.</li>
+  </ul>
+</details>
+
+<h2>Try it</h2>
+<div class="controls examples">
+  Examples:
+  <button data-ex="rgbrgbrgbr">rgbrgbrgbr</button>
+  <button data-ex="?rv">?rv</button>
+  <button data-ex="o??v???y">o??v???y</button>
+  <button data-ex="??bg?v??">??bg?v??</button>
+  <button data-ex="??b?????">??b?????</button>
+  <button data-ex="???">???</button>
+</div>
+<div class="controls">
+  <label>Barcode <input id="barcode" type="text" value="o??v???y" spellcheck="false"></label>
+</div>
+<div class="controls">
+  <button id="dec">−</button>
+  <span>p = <strong id="pval"></strong></span>
+  <button id="inc">+</button>
+</div>
+
+<div id="grid" class="grid"></div>
+<div id="verdict" class="verdict"></div>
+
+<script>
+  const $ = id => document.getElementById(id);
+  let p = 1;
+
+  const barcode = () => $('barcode').value.trim().replace(/[^roygbv?]/g, '');
+
+  function render() {
+    const s = barcode();
+    p = Math.max(1, Math.min(p, Math.max(1, s.length)));
+    $('pval').textContent = p;
+
+    const cols = Array.from({ length: p }, (_, k) =>
+      [...s].filter((_, i) => i % p === k && s[i] !== '?'));
+    const bad = cols.map(c => new Set(c).size > 1);
+
+    const grid = $('grid');
+    grid.style.gridTemplateColumns = `repeat(${p}, 2.2rem)`;
+    grid.innerHTML = '';
+    [...s].forEach((ch, i) => {
+      const d = document.createElement('div');
+      d.className = `cell ${ch === '?' ? 'q' : ch}` + (bad[i % p] ? ' badcol' : '');
+      d.innerHTML = `<small>${i}</small>${ch}`;
+      grid.appendChild(d);
+    });
+    cols.forEach((c, k) => {
+      const h = document.createElement('div');
+      const distinct = [...new Set(c)];
+      h.className = 'colhead ' + (bad[k] ? 'badc' : 'okc');
+      h.textContent = bad[k] ? '✗' : (distinct[0] ?? '*');
+      grid.appendChild(h);
+    });
+
+    const v = $('verdict');
+    if (!s.length) { v.textContent = ''; return; }
+    const ok = !bad.some(Boolean);
+    v.className = 'verdict ' + (ok ? 'ok' : 'bad');
+    v.textContent = ok
+      ? `✅ p = ${p} is valid (column footer = forced instruction, * = free)`
+      : `❌ p = ${p} is invalid (red columns have conflicting colors)`;
+  }
+
+  $('inc').onclick = () => { p++; render(); };
+  $('dec').onclick = () => { p--; render(); };
+  $('barcode').oninput = () => { p = 1; render(); };
+  document.querySelectorAll('[data-ex]').forEach(b =>
+    b.onclick = () => { $('barcode').value = b.dataset.ex; p = 1; render(); });
+  render();
+</script>
+</body>
+</html>
