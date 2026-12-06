@@ -28,3 +28,7 @@ F# solutions to the [advent of code 2026](https://adventofcode.com/2026)🎄 puz
 ## --- Day 4 --- ⭐
 
 ![Day 4](day%2004/visual.png)
+
+## --- Day 5 --- ⭐
+
+![Day 5](day%2005/visual.png)
