@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Day 5 – Rhythmic Factory: explainer</title>
+<style>
+  :root { --bg:#0f0f23; --fg:#cccccc; --dim:#666; --ok:#00cc00; --bad:#ff4444; --accent:#ffff66; }
+  body { background:var(--bg); color:var(--fg); font-family: "Source Code Pro", Consolas, monospace; max-width: 860px; margin: 2rem auto; padding: 0 1rem; line-height:1.5; }
+  h1, h2, h3 { color: var(--ok); font-weight: normal; }
+  h1 { text-shadow: 0 0 5px var(--ok); }
+  code { color: var(--accent); }
+  .controls { display:flex; gap:1rem; align-items:center; flex-wrap:wrap; margin: 1rem 0; }
+  input[type=text] { background:#10101a; color:var(--fg); border:1px solid #333; padding:.3rem .5rem; font: inherit; width: 100%; box-sizing: border-box; }
+  button { background:#10101a; color:var(--ok); border:1px solid #333; font: inherit; padding:.2rem .7rem; cursor:pointer; }
+  button:hover { border-color: var(--ok); }
+  button:disabled { color: var(--dim); cursor: default; border-color:#222; }
+  ol li { margin-bottom: .4rem; }
+  details { border:1px solid #333; padding:.5rem 1rem; margin: 1rem 0; }
+  summary { cursor:pointer; color: var(--ok); }
+  details ul li { margin-bottom: .4rem; }
+  .error { color: var(--bad); }
+  .caption { min-height: 3em; }
+  .verdict { font-size: 1.1rem; color: var(--ok); }
+
+  .microwave { display:flex; gap:1.5rem; align-items:flex-start; flex-wrap:wrap; border:1px solid #333; padding:1rem; background:#10101a; }
+  .screen { font-size:2.6rem; color:var(--ok); text-shadow:0 0 8px var(--ok); background:#050510; border:2px solid #222; padding:.2rem .8rem; min-width:7ch; text-align:right; letter-spacing:.1em; }
+  .screen.blocked { color:var(--bad); text-shadow:0 0 8px var(--bad); }
+  .pad { display:flex; flex-wrap:wrap; gap:.4rem; max-width: 420px; }
+  .pad button { min-width:4.5rem; padding:.5rem; }
+  .side { flex:1; min-width: 220px; }
+  .history { color:var(--dim); word-break: break-all; min-height: 1.5em; }
+  .history b { color:var(--accent); font-weight:normal; }
+
+  .layer { margin:.4rem 0; }
+  .layer .label { color:var(--dim); display:inline-block; width:7.5rem; }
+  .chip { display:inline-block; margin:.15rem; padding:0 .4rem; border:1px solid #333; cursor:pointer; }
+  .chip:hover, .chip.sel { border-color:var(--accent); color:var(--accent); }
+
+  canvas { display:block; width:100%; max-width:600px; image-rendering: pixelated; border:1px solid #222; background:#10101a; }
+  .legend span { display:inline-block; width:.8rem; height:.8rem; vertical-align:middle; margin: 0 .3rem 0 .8rem; }
+</style>
+</head>
+<body>
+<h1>--- Day 5: Rhythmic Factory ---</h1>
+
+<h2>The idea</h2>
+<ol>
+  <li><code>parse</code> each <code>[label]</code> into a <code>Command</code>: <code>Append</code>, <code>Multiply</code>, <code>Divide</code>, <code>Replace</code>, <code>Oct</code> or <code>Backspace</code>.</li>
+  <li><code>apply</code> works on the digit string where the puzzle talks about digits: appending to <code>"0"</code> and parsing gives <code>A</code> for free, and <code>Backspace</code> is just <code>value / 10</code>.</li>
+  <li><strong>Part 1</strong>: try every sequence of <em>exactly</em> three presses, take the distinct results and sum them.</li>
+  <li><strong>Part 2</strong>: <code>safeApply</code> ignores any press that goes over 9999, so there are at most 10,000 values. <code>explore</code> keeps pressing every button on the newest values (the frontier) until no new value turns up.</li>
+</ol>
+
+<details>
+  <summary>Learn more: the math behind it</summary>
+  <ul>
+    <li><strong>State-space graph</strong>: every display value is a vertex and every button press is a directed edge. Part 1 asks for the vertices within distance 3 of <code>0</code> (a <em>ball</em> of radius 3). Part 2 asks for everything <em>reachable</em> from <code>0</code>.</li>
+    <li><strong>Breadth-first search</strong>: <code>explore</code> is BFS that only keeps the frontier. Each value is expanded once, so the work is <code>O(V·B)</code>: at most 10,000 values × the number of buttons. BFS also finds the <em>fewest</em> presses for each value. The paths shown below come from that.</li>
+    <li><strong>Least fixed point</strong>: the reachable set is the smallest set that contains <code>0</code> and is closed under every button. Adding the frontier until nothing changes is Kleene iteration. It must stop because the set only grows and can't exceed 10,000 values. Without the cap, <code>[9]</code> alone would go on forever.</li>
+    <li><strong>Transformation monoid</strong>: each button is a function <code>ℕ → ℕ</code>. Sequences of presses are compositions of these functions, and the reachable set is the orbit of <code>0</code>. The functions don't commute (<code>[9][*9] = 81</code> but <code>[*9][9] = 9</code>), so the order of presses matters.</li>
+    <li><strong>Why padding works</strong>: <code>0</code> is a <em>fixed point</em> of <code>×A</code>, <code>÷A</code> and backspace. Any shorter sequence can be padded at the start with one of them. Part 1's "exactly three" trick relies on the buttons including at least one of those. A set like <code>[9] [oct]</code> would need a real depth-limited search.</li>
+    <li><strong><code>[oct]</code></strong> reads the base-8 digits as a decimal number. It's not linear, and it grows the value: an <code>n</code>-digit octal number becomes roughly <code>(10/8)<sup>n</sup></code> times bigger.</li>
+  </ul>
+</details>
+
+<h2>Try it</h2>
+<div class="controls">
+  Examples:
+  <button data-ex="[9] [*9] [/2] [1->9] [oct] [bksp]">puzzle example</button>
+  <button data-ex="[1] [*2] [bksp]">[1] [*2] [bksp]</button>
+  <button data-ex="[7] [oct] [/3] [0->5]">[7] [oct] [/3] [0->5]</button>
+</div>
+<input id="buttons" type="text" spellcheck="false">
+<div id="inputError" class="error"></div>
+
+<h3>The fancy microwave</h3>
+<div class="microwave">
+  <div>
+    <div id="screen" class="screen">0</div>
+    <div class="controls">
+      <label><input id="cap" type="checkbox" checked> 4-digit screen</label>
+      <button id="reset">reset</button>
+    </div>
+  </div>
+  <div class="side">
+    <div id="pad" class="pad"></div>
+    <p id="history" class="history"></p>
+  </div>
+</div>
+
+<h3>Part 1: at most three presses</h3>
+<p>Click a number to replay the press sequence on the microwave.</p>
+<div id="layers"></div>
+<p id="part1" class="verdict"></p>
+
+<h3>Part 2: flood the 4-digit screen</h3>
+<p>
+  Every value from 0 to 9999, one pixel each: rows are the hundreds, columns the last two digits.
+  Color shows how many presses the value takes at least.
+</p>
+<div class="legend">
+  <span style="background:hsl(140,70%,28%)"></span>few presses
+  <span style="background:hsl(60,80%,60%)"></span>many presses
+  <span style="background:#ffffff"></span>newest layer
+  <span style="background:#1c1c2c"></span>not reached (yet)
+</div>
+<div class="controls">
+  <button id="first">⏮</button>
+  <button id="prev">◀</button>
+  <span id="step"></span>
+  <button id="next">▶</button>
+  <button id="last">⏭</button>
+  <button id="play">play</button>
+</div>
+<canvas id="grid" width="100" height="100"></canvas>
+<p id="hover" class="caption"></p>
+<p id="part2" class="caption verdict"></p>
+
+<script>
+  // ---------- puzzle logic (mirrors part1.fsx / part2.fsx) ----------
+  const LIMIT = 9999;
+
+  function button(label) {
+    const number = s => { if (!/^\d+$/.test(s)) throw new Error(`[${label}]`); return Number(s); };
+    const press =
+      label === 'oct' ? v => Number(v.toString(8)) :
+      label === 'bksp' ? v => Math.floor(v / 10) :
+      label.startsWith('*') ? (a => v => v * a)(number(label.slice(1))) :
+      label.startsWith('/') ? (a => v => Math.floor(v / a))(number(label.slice(1))) :
+      label.includes('->') ? (([a, b]) => (number(a), number(b), v => Number(String(v).replaceAll(a, b))))(label.split('->')) :
+      (a => v => Number(String(v) + a))(String(number(label)));
+    return { label, press };
+  }
+
+  const parse = text => [...text.matchAll(/\[([^\]]+)\]/g)].map(m => button(m[1].trim()));
+
+  const safePress = (b, v) => { const r = b.press(v); return r > LIMIT ? v : r; };
+
+  // BFS from 0. Every reached value remembers how it was first reached (the fewest presses).
+  function explore(buttons, { maxDepth = Infinity, capped }) {
+    const reached = new Map([[0, { depth: 0, from: null, via: null }]]);
+    const layers = [[0]];
+    while (layers.length <= maxDepth) {
+      const next = [];
+      for (const v of layers.at(-1)) for (const b of buttons) {
+        const w = capped ? safePress(b, v) : b.press(v);
+        if (!reached.has(w)) { reached.set(w, { depth: layers.length, from: v, via: b.label }); next.push(w); }
+      }
+      if (!next.length) break;
+      layers.push(next.sort((a, b) => a - b));
+    }
+    return { reached, layers };
+  }
+
+  function pathTo(reached, v) {
+    const path = [];
+    for (let r = reached.get(v); r.from !== null; r = reached.get(r.from)) path.unshift(r.via);
+    return path;
+  }
+
+  const sum = xs => xs.reduce((a, b) => a + b, 0);
+  const part1 = buttons => sum([...explore(buttons, { maxDepth: 3, capped: false }).reached.keys()]);
+  const part2 = buttons => sum([...explore(buttons, { capped: true }).reached.keys()]);
+  const show = path => path.length ? path.map(l => `[${l}]`).join('') : '(no buttons pushed)';
+
+  // ---------- page ----------
+  if (typeof document !== 'undefined') {
+    const $ = id => document.getElementById(id);
+    let state;
+
+    // --- microwave ---
+    const microwave = { value: 0, history: [] };
+    function press(b) {
+      const raw = b.press(microwave.value);
+      const blocked = $('cap').checked && raw > LIMIT;
+      if (!blocked) microwave.value = raw;
+      microwave.history.push(blocked ? `<span class="error">[${b.label}]✗</span>` : `<b>[${b.label}]</b>`);
+      renderMicrowave(blocked);
+    }
+    function resetMicrowave() { microwave.value = 0; microwave.history = []; renderMicrowave(false); }
+    function replay(path) {
+      resetMicrowave();
+      path.forEach(label => press(state.buttons.find(b => b.label === label)));
+    }
+    function renderMicrowave(blocked) {
+      $('screen').textContent = microwave.value;
+      $('screen').classList.toggle('blocked', blocked);
+      $('history').innerHTML = microwave.history.length
+        ? microwave.history.join('') + (blocked ? ' — that would need more than 4 digits, so nothing happens' : '')
+        : 'press a button…';
+    }
+
+    // --- load ---
+    function load(text) {
+      $('buttons').value = text;
+      $('inputError').textContent = '';
+      let buttons;
+      try { buttons = parse(text); if (!buttons.length) throw new Error('nothing'); }
+      catch (e) { $('inputError').textContent = `Could not parse ${e.message}: expected buttons like [9] [*9] [/2] [1->9] [oct] [bksp]`; return; }
+
+      state = { buttons, p1: explore(buttons, { maxDepth: 3, capped: false }), p2: explore(buttons, { capped: true }) };
+      state.k = 0;
+
+      $('pad').innerHTML = '';
+      buttons.forEach(b => {
+        const el = document.createElement('button');
+        el.textContent = `[${b.label}]`;
+        el.onclick = () => press(b);
+        $('pad').appendChild(el);
+      });
+      resetMicrowave();
+      renderPart1();
+      renderPart2();
+    }
+
+    // --- part 1 ---
+    function renderPart1() {
+      const { reached, layers } = state.p1;
+      const names = ['0 presses', '1 press', '2 presses', '3 presses'];
+      $('layers').innerHTML = '';
+      layers.forEach((layer, depth) => {
+        const row = document.createElement('div');
+        row.className = 'layer';
+        row.innerHTML = `<span class="label">${names[depth]}</span>`;
+        layer.forEach(v => {
+          const chip = document.createElement('span');
+          chip.className = 'chip';
+          chip.textContent = v;
+          chip.title = show(pathTo(reached, v));
+          chip.onclick = () => {
+            document.querySelectorAll('.chip.sel').forEach(c => c.classList.remove('sel'));
+            chip.classList.add('sel');
+            $('cap').checked = false;
+            replay(pathTo(reached, v));
+          };
+          row.appendChild(chip);
+        });
+        $('layers').appendChild(row);
+      });
+      $('part1').textContent = `${reached.size} distinct numbers, sum = ${sum([...reached.keys()])}`;
+    }
+
+    // --- part 2 ---
+    const canvas = $('grid'), ctx = canvas.getContext('2d');
+    const colorOf = (depth, k) =>
+      depth === k && k > 0 ? '#ffffff' : `hsl(${140 - 80 * depth / Math.max(1, state.p2.layers.length - 1)},${70 + 10 * depth / state.p2.layers.length}%,${28 + 32 * depth / Math.max(1, state.p2.layers.length - 1)}%)`;
+
+    function renderPart2() {
+      const { reached, layers } = state.p2;
+      const k = state.k = Math.max(0, Math.min(state.k, layers.length - 1));
+      $('step').textContent = `layer ${k} / ${layers.length - 1}`;
+      $('first').disabled = $('prev').disabled = k === 0;
+      $('next').disabled = $('last').disabled = $('play').disabled = k === layers.length - 1;
+
+      ctx.fillStyle = '#1c1c2c';
+      ctx.fillRect(0, 0, 100, 100);
+      let count = 0, total = 0;
+      reached.forEach(({ depth }, v) => {
+        if (depth > k) return;
+        count++; total += v;
+        ctx.fillStyle = colorOf(depth, k);
+        ctx.fillRect(v % 100, Math.floor(v / 100), 1, 1);
+      });
+      const done = k === layers.length - 1;
+      $('part2').textContent =
+        (k === 0 ? 'Start: only 0 is on the screen. ' : `${layers[k].length} new values after ${k} press${k > 1 ? 'es' : ''}. `) +
+        `${count} reached so far, sum = ${total}.` +
+        (done ? ' No press reaches anything new: done. ✅' : '');
+    }
+
+    let timer;
+    const stop = () => { clearInterval(timer); timer = null; $('play').textContent = 'play'; };
+    const go = f => () => { stop(); f(); renderPart2(); };
+    $('first').onclick = go(() => state.k = 0);
+    $('prev').onclick = go(() => state.k--);
+    $('next').onclick = go(() => state.k++);
+    $('last').onclick = go(() => state.k = Infinity);
+    $('play').onclick = () => {
+      if (timer) return stop();
+      $('play').textContent = 'pause';
+      timer = setInterval(() => {
+        state.k++; renderPart2();
+        if (state.k >= state.p2.layers.length - 1) stop();
+      }, 350);
+    };
+
+    canvas.onmousemove = e => {
+      const r = canvas.getBoundingClientRect();
+      const x = Math.floor((e.clientX - r.left) / r.width * 100), y = Math.floor((e.clientY - r.top) / r.height * 100);
+      const v = Math.max(0, Math.min(99, y)) * 100 + Math.max(0, Math.min(99, x));
+      const hit = state.p2.reached.get(v);
+      $('hover').textContent = hit && hit.depth <= state.k
+        ? `${v}: ${hit.depth} press${hit.depth === 1 ? '' : 'es'}, e.g. ${show(pathTo(state.p2.reached, v))} (click to replay)`
+        : `${v}: ${hit ? `not reached yet (needs ${hit.depth} presses)` : 'unreachable'}`;
+      canvas.dataset.v = v;
+    };
+    canvas.onclick = () => {
+      const v = Number(canvas.dataset.v), hit = state.p2.reached.get(v);
+      if (!hit || hit.depth > state.k) return;
+      $('cap').checked = true;
+      replay(pathTo(state.p2.reached, v));
+      $('screen').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    };
+    canvas.onmouseleave = () => $('hover').textContent = '';
+
+    $('reset').onclick = resetMicrowave;
+    $('buttons').onchange = () => { stop(); load($('buttons').value); };
+    document.querySelectorAll('[data-ex]').forEach(b => b.onclick = () => { stop(); load(b.dataset.ex); });
+    load(document.querySelector('[data-ex]').dataset.ex);
+  }
+</script>
+</body>
+</html>
