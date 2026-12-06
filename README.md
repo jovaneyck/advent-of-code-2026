@@ -23,3 +23,7 @@ F# solutions to the [advent of code 2026](https://adventofcode.com/2026)🎄 puz
 ## --- Day 5 --- ⭐
 
 [![Day 5](day%2005/visual.png)](day%2005/)
+
+## --- Day 6 --- ⭐
+
+[![Day 6](day%2006/visual.png)](day%2006/)
