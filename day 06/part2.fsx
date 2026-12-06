@@ -27,36 +27,66 @@ let adjacency lines =
     |> List.map (fun (a, edges) -> a, edges |> List.map snd |> Set.ofList)
     |> Map.ofList
 
-let rec center (graph: Map<int, Set<int>>) =
-    if graph.Count = 1 then
-        graph |> Map.keys |> Seq.exactlyOne
-    else
-        let inner = graph |> Map.filter (fun _ neighbours -> neighbours.Count = 4)
-        let innerLights = inner |> Map.keys |> Set.ofSeq
-        inner |> Map.map (fun _ neighbours -> Set.intersect neighbours innerLights) |> center
-let solve = List.map parse >> adjacency >> center
+let layout (graph: Map<int, Set<int>>) =
+    let isCorner light = graph[light].Count = 2
+    let isBorder light = graph[light].Count < 4
+
+    let rec walkEdge path =
+        match path with
+        | current :: _ :: _ when isCorner current -> List.rev path
+        | current :: rest ->
+            let next = graph[current] |> Seq.find (fun n -> isBorder n && Some n <> List.tryHead rest)
+            walkEdge (next :: path)
+        | [] -> []
+
+    let nextRow previous current =
+        let seen = Set.ofList (previous @ current)
+        current |> List.choose (fun light -> Set.difference graph[light] seen |> Seq.tryExactlyOne)
+
+    let firstRow = graph |> Map.findKey (fun light _ -> isCorner light) |> List.singleton |> walkEdge
+
+    ([], firstRow)
+    |> List.unfold (fun (previous, current) ->
+        if current.IsEmpty then None else Some(current, (current, nextRow previous current)))
+    |> List.mapi (fun y row -> row |> List.mapi (fun x light -> light, (x, y)))
+    |> List.concat
+    |> Map.ofList
+
+let rotate (x, y) = -y, x
+let flip (x, y) = -x, y
+
+let orientations =
+    [ id; rotate; rotate >> rotate; rotate >> rotate >> rotate ]
+    |> List.collect (fun rotation -> [ rotation; rotation >> flip ])
+
+let findPositionOf (layoutPositions: Map<int, int * int>) (target1, target2, target3) lightId =
+    let f orientation lightId =
+        let x, y = orientation layoutPositions[lightId]
+        let x1, y1 = orientation layoutPositions[1]
+        let targetX, targetY = target1
+        x - x1 + targetX, y - y1 + targetY
+
+    let orientation =
+        orientations
+        |> List.find (fun orientation -> f orientation 2 = target2 && f orientation 3 = target3)
+
+    f orientation lightId
 
 let run () =
     printf "Testing.."
-    test <@ parse "7-8" = (7, [ 8 ]) @>
-    test <@ parse "5-7,6,2" = (5, [ 7; 6; 2 ]) @>
-    test <@ adjacency [ (1, [ 2 ]) ] = Map [ 1, set [ 2 ]; 2, set [ 1 ] ] @>
-    test <@ adjacency [ (1, [ 2 ]); (2, [ 1 ]) ] = Map [ 1, set [ 2 ]; 2, set [ 1 ] ] @>
+    let graph = example |> List.map parse |> adjacency
+    let positions = layout graph
+    let shifted (x, y) = x + 10, y + 20
+    test <@ positions |> Map.forall (fun light p -> findPositionOf positions (positions[1], positions[2], positions[3]) light = p) @>
     test <@
-        example |> List.map parse |> adjacency =
-            Map [ 1, set [ 3; 4; 6 ]
-                  2, set [ 5; 9 ]
-                  3, set [ 1; 8 ]
-                  4, set [ 1; 9 ]
-                  5, set [ 2; 6; 7 ]
-                  6, set [ 1; 5; 8; 9 ]
-                  7, set [ 5; 8 ]
-                  8, set [ 3; 6; 7 ]
-                  9, set [ 2; 4; 6 ] ] @>
-    test <@ center (Map [ 42, Set.empty ]) = 42 @>
-    test <@ example |> solve = 6 @>
+        positions
+        |> Map.forall (fun light p ->
+            findPositionOf positions (shifted positions[1], shifted positions[2], shifted positions[3]) light = shifted p) @>
+    test <@ findPositionOf positions ((11, 20), (10, 22), (12, 20)) 7 = (12, 22) @>
     printfn "...done!"
 
 run ()
 
-solve input
+let graph = input |> List.map parse |> adjacency
+let (r,c) = findPositionOf (layout graph) ((47, 30), (29, 59), (56, 35)) 2026
+let solution = $"{r},{c}"

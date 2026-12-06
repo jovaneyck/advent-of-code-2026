@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Day 6 – Obscured Airfield: explainer</title>
+<style>
+  :root { --bg:#0f0f23; --fg:#cccccc; --dim:#666; --ok:#00cc00; --bad:#ff4444; --accent:#ffff66; }
+  body { background:var(--bg); color:var(--fg); font-family: "Source Code Pro", Consolas, monospace; max-width: 860px; margin: 2rem auto; padding: 0 1rem; line-height:1.5; }
+  h1, h2, h3 { color: var(--ok); font-weight: normal; }
+  h1 { text-shadow: 0 0 5px var(--ok); }
+  code { color: var(--accent); }
+  .controls { display:flex; gap:1rem; align-items:center; flex-wrap:wrap; margin: 1rem 0; }
+  input[type=text], textarea { background:#10101a; color:var(--fg); border:1px solid #333; padding:.3rem .5rem; font: inherit; }
+  input[type=text] { width: 6rem; }
+  textarea { width: 100%; box-sizing: border-box; height: 8rem; resize: vertical; }
+  button { background:#10101a; color:var(--ok); border:1px solid #333; font: inherit; padding:.2rem .7rem; cursor:pointer; }
+  button:hover { border-color: var(--ok); }
+  button:disabled { color: var(--dim); cursor: default; border-color:#222; }
+  ol li { margin-bottom: .4rem; }
+  details { border:1px solid #333; padding:.5rem 1rem; margin: 1rem 0; }
+  summary { cursor:pointer; color: var(--ok); }
+  details ul li { margin-bottom: .4rem; }
+  .error { color: var(--bad); }
+  .caption { min-height: 3em; }
+  .verdict { font-size: 1.1rem; }
+  .verdict.ok { color: var(--ok); } .verdict.bad { color: var(--bad); }
+
+  svg { display:block; width:100%; background:#10101a; border:1px solid #222; }
+  svg line { stroke:#555; stroke-width:1.5; }
+  svg line.off { stroke:#222; }
+  svg line.strong { stroke:#999; }
+  .node circle { fill:#2a2a3a; stroke:#555; }
+  .node text { fill:#ccc; text-anchor:middle; dominant-baseline:central; font-family: inherit; }
+  .node.gone { opacity:.12; }
+  .node.deg2 circle { fill:#e74c3c; } .node.deg3 circle { fill:#e67e22; } .node.deg4 circle { fill:#2ecc71; }
+  .node.placed circle { fill:#3498db; }
+  .node.hl circle { fill:var(--accent); }
+  .node.query circle { fill:#fff; stroke:var(--bad); stroke-width:3; }
+  .node.a1 circle { fill:#f1c40f; } .node.a2 circle { fill:#1abc9c; } .node.a3 circle { fill:#e056fd; }
+  .node.deg2 text, .node.deg3 text, .node.deg4 text, .node.placed text,
+  .node.hl text, .node.query text, .node.a1 text, .node.a2 text, .node.a3 text { fill:#111; font-weight:bold; }
+  svg .tick { fill:var(--dim); font-size:11px; font-family: inherit; }
+
+  .legend span { display:inline-block; width:.8rem; height:.8rem; border-radius:50%; vertical-align:middle; margin: 0 .3rem 0 .8rem; }
+  .orientations { display:grid; grid-template-columns: repeat(4, 1fr); gap:.6rem; }
+  .card { border:1px solid #333; padding:.4rem; font-size:.8rem; }
+  .card.fits { border-color: var(--ok); }
+  .card svg { border:none; }
+  .card .ok { color: var(--ok); } .card .bad { color: var(--bad); }
+</style>
+</head>
+<body>
+<h1>--- Day 6: Obscured Airfield ---</h1>
+
+<h2>The idea</h2>
+<ol>
+  <li>The manual may list a wire on only one side (<code>7-8</code> doesn't mean line 8 mentions 7), so first build an undirected adjacency map.</li>
+  <li><strong>Part 1</strong>, <code>center</code>: count the connections. Corners have 2, edges 3, interior lights 4. Peel off every light with fewer than 4, drop the wires to it and repeat. The outer ring goes each round, like peeling an onion. The last light left is the middle.</li>
+  <li><strong>Part 2</strong>, <code>layout</code>: give every light a position in <em>some</em> orientation. Row 1 is the walk from a corner along the edge to the next corner. The light below each light is its only neighbour that isn't in the current row or the one above.</li>
+  <li><code>findPositionOf</code>: a square grid can only be rotated and flipped in 8 ways. Try each one, slide it so light 1 lands on its target, and keep the one where lights 2 and 3 also land on theirs.</li>
+</ol>
+
+<details>
+  <summary>Learn more: the math behind it</summary>
+  <ul>
+    <li><strong>Grid graph</strong>: the lights form the Cartesian product of two paths, <code>P<sub>n</sub> □ P<sub>n</sub></code>. The manual describes that graph with its vertices shuffled.</li>
+    <li><strong>Onion decomposition</strong> (Hébert-Dufresne, Grochow &amp; Allard, 2016): repeatedly removing the vertices below a degree threshold is the <em>k-core</em> procedure (Seidman, 1983). In a grid the 4-core is empty: everything goes eventually. What part 1 uses is the <em>order</em> in which vertices disappear, which is exactly the onion's layers.</li>
+    <li><strong>Graph center</strong>: the vertices with minimum <em>eccentricity</em>, the largest distance to any other vertex. In an odd <code>n×n</code> grid the eccentricity of <code>(i,j)</code> is <code>max(i, n−1−i) + max(j, n−1−j)</code>, which is smallest only in the middle cell. In an even grid there are 4 tied cells, and peeling ends with nothing left.</li>
+    <li><strong>Automorphisms</strong>: the grid graph's symmetry group is the dihedral group <code>D<sub>4</sub></code>, of order 8. So there are exactly 8 valid layouts. That's why trying 8 orientations covers every case, and why <code>isValidLayout</code> is as strong a test as checking concrete coordinates.</li>
+    <li><strong>Why three lights?</strong> A rigid motion of the plane is fixed by 3 points that aren't on one line. With only lights 1 and 2, the mirror image across the line through them would also fit. Solving for a 2×2 matrix from the two difference vectors (affine <em>point-set registration</em>) is the general version of this. It also handles scaling and arbitrary angles.</li>
+  </ul>
+</details>
+
+<h2>Try it</h2>
+<div class="controls">
+  Examples:
+  <button id="ex">puzzle example</button>
+  <button data-n="5">random 5×5</button>
+  <button data-n="7">random 7×7</button>
+  <button data-n="9">random 9×9</button>
+</div>
+<textarea id="manual" spellcheck="false"></textarea>
+<div class="controls">
+  <label>light 1 → <input id="t1" type="text"></label>
+  <label>light 2 → <input id="t2" type="text"></label>
+  <label>light 3 → <input id="t3" type="text"></label>
+  <label>find light <input id="query" type="text"></label>
+  <button id="apply">apply</button>
+</div>
+<div id="inputError" class="error"></div>
+
+<h3>Part 1: peel the onion</h3>
+<div class="legend">
+  <span style="background:#e74c3c"></span>2 wires
+  <span style="background:#e67e22"></span>3 wires
+  <span style="background:#2ecc71"></span>4 wires
+</div>
+<div class="controls">
+  <button id="peelPrev">◀</button>
+  <span id="peelStep"></span>
+  <button id="peelNext">▶</button>
+</div>
+<svg id="peel" viewBox="0 0 800 420"></svg>
+<p id="peelCaption" class="caption"></p>
+
+<h3>Part 2: untangle, row by row</h3>
+<div class="controls">
+  <button id="layoutPrev">◀</button>
+  <span id="layoutStep"></span>
+  <button id="layoutNext">▶</button>
+</div>
+<svg id="layout" viewBox="0 0 800 420"></svg>
+<p id="layoutCaption" class="caption"></p>
+
+<h3>Part 2: find the orientation</h3>
+<p>
+  <span class="legend"><span style="background:#f1c40f"></span>light 1<span style="background:#1abc9c"></span>light 2<span style="background:#e056fd"></span>light 3</span>.
+  Each orientation is slid so light 1 lands on its target, then lights 2 and 3 are checked.
+</p>
+<div id="orientations" class="orientations"></div>
+
+<h3>Result</h3>
+<svg id="result" viewBox="0 0 800 420"></svg>
+<p id="verdict" class="verdict"></p>
+
+<script>
+  // ---------- puzzle logic (mirrors part1.fsx / part2.fsx) ----------
+  const byId = (a, b) => a - b;
+  const sortedKeys = graph => [...graph.keys()].sort(byId);
+
+  const parse = text => text.split(/\r?\n/).map(l => l.trim()).filter(Boolean).map(line => {
+    const [light, neighbours] = line.split('-');
+    return [Number(light), neighbours.split(',').map(Number)];
+  });
+
+  const adjacency = lines => {
+    const graph = new Map();
+    const connect = (a, b) => { if (!graph.has(a)) graph.set(a, new Set()); graph.get(a).add(b); };
+    lines.forEach(([a, bs]) => bs.forEach(b => { connect(a, b); connect(b, a); }));
+    return graph;
+  };
+
+  // Every round as a Map light -> number of wires to lights still present.
+  function peelRounds(graph) {
+    const rounds = [];
+    let alive = new Set(graph.keys());
+    for (;;) {
+      const degrees = new Map([...alive].map(id => [id, [...graph.get(id)].filter(n => alive.has(n)).length]));
+      rounds.push(degrees);
+      const inner = new Set([...alive].filter(id => degrees.get(id) === 4));
+      if (alive.size <= 1 || inner.size === alive.size) return rounds;
+      alive = inner;
+    }
+  }
+
+  function layoutRows(graph) {
+    const wires = id => graph.get(id).size;
+    const corner = sortedKeys(graph).find(id => wires(id) === 2);
+    if (corner === undefined) return null;
+    const firstRow = [corner];
+    while (firstRow.length < graph.size) {
+      const current = firstRow.at(-1), previous = firstRow.at(-2);
+      if (firstRow.length > 1 && wires(current) === 2) break;
+      const next = [...graph.get(current)].sort(byId).find(n => wires(n) < 4 && n !== previous);
+      if (next === undefined) break;
+      firstRow.push(next);
+    }
+    const rows = [firstRow];
+    let previous = [];
+    for (;;) {
+      const current = rows.at(-1);
+      const seen = new Set([...previous, ...current]);
+      const next = current
+        .map(id => [...graph.get(id)].filter(n => !seen.has(n)))
+        .filter(candidates => candidates.length === 1)
+        .map(([only]) => only);
+      if (!next.length) return rows;
+      previous = current;
+      rows.push(next);
+    }
+  }
+
+  const positionsOf = rows => new Map(rows.flatMap((row, y) => row.map((id, x) => [id, [x, y]])));
+
+  const rotate = ([x, y]) => [-y, x];
+  const flip = ([x, y]) => [-x, y];
+  const compose = fs => p => fs.reduce((q, f) => f(q), p);
+  const orientations = [0, 1, 2, 3].flatMap(turns => {
+    const rotation = Array(turns).fill(rotate);
+    return [
+      { name: `rotate ${turns * 90}°`, apply: compose(rotation) },
+      { name: `rotate ${turns * 90}° + flip`, apply: compose([...rotation, flip]) },
+    ];
+  });
+
+  const placeWith = (positions, orientation, target1, id) => {
+    const [x, y] = orientation.apply(positions.get(id));
+    const [x1, y1] = orientation.apply(positions.get(1));
+    return [x - x1 + target1[0], y - y1 + target1[1]];
+  };
+  const samePoint = (a, b) => a[0] === b[0] && a[1] === b[1];
+  const fits = (positions, orientation, [t1, t2, t3]) =>
+    samePoint(placeWith(positions, orientation, t1, 2), t2) &&
+    samePoint(placeWith(positions, orientation, t1, 3), t3);
+
+  // ---------- example data ----------
+  const EXAMPLE = { manual: '7-8\n6-9,8\n1-4,6\n5-7,6,2\n9-2,4\n3-1\n8-3', targets: [[11, 20], [10, 22], [12, 20]], query: 7 };
+
+  function randomPuzzle(n) {
+    const pick = xs => xs[Math.floor(Math.random() * xs.length)];
+    const ids = Array.from({ length: n * n }, (_, i) => i + 1).sort(() => Math.random() - .5);
+    const at = (x, y) => ids[y * n + x];
+    const lines = new Map();
+    const list = (a, b) => { if (!lines.has(a)) lines.set(a, []); lines.get(a).push(b); };
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+      const neighbours = [];
+      if (x < n - 1) neighbours.push(at(x + 1, y));
+      if (y < n - 1) neighbours.push(at(x, y + 1));
+      neighbours.forEach(b => Math.random() < .5 ? list(at(x, y), b) : list(b, at(x, y)));
+    }
+    const manual = [...lines].sort(() => Math.random() - .5).map(([a, bs]) => `${a}-${bs.join(',')}`).join('\n');
+    const truth = new Map(ids.map((id, i) => [id, [i % n, Math.floor(i / n)]]));
+    const orientation = pick(orientations);
+    const offset = [n + Math.floor(Math.random() * 40), n + Math.floor(Math.random() * 40)];
+    const target = id => { const [x, y] = orientation.apply(truth.get(id)); return [x + offset[0], y + offset[1]]; };
+    return { manual, targets: [target(1), target(2), target(3)], query: pick(ids.filter(id => id > 3)) };
+  }
+
+  // ---------- drawing ----------
+  const NS = 'http://www.w3.org/2000/svg';
+  const svgEl = (name, attrs = {}) => {
+    const el = document.createElementNS(NS, name);
+    Object.entries(attrs).forEach(([k, v]) => el.setAttribute(k, v));
+    return el;
+  };
+  const edgesOf = graph => [...graph].flatMap(([a, bs]) => [...bs].filter(b => a < b).map(b => [a, b]));
+  const nodeRadius = count => Math.max(7, Math.min(16, 140 / Math.sqrt(count)));
+
+  const circlePositions = (graph, cx, cy, r) => {
+    const ids = sortedKeys(graph);
+    return new Map(ids.map((id, i) => {
+      const angle = 2 * Math.PI * i / ids.length - Math.PI / 2;
+      return [id, [cx + r * Math.cos(angle), cy + r * Math.sin(angle)]];
+    }));
+  };
+
+  // A graph drawn once, whose nodes glide to new positions on every show().
+  function scene(svg, graph) {
+    svg.innerHTML = '';
+    const r = nodeRadius(graph.size);
+    const edges = edgesOf(graph);
+    const lines = edges.map(() => svg.appendChild(svgEl('line')));
+    const nodes = new Map(sortedKeys(graph).map(id => {
+      const g = svgEl('g', { class: 'node' });
+      g.append(svgEl('circle', { r }), svgEl('text', { 'font-size': r * 1.05 }));
+      g.lastChild.textContent = id;
+      svg.appendChild(g);
+      return [id, g];
+    }));
+    let current = null, frame;
+    const draw = pos => {
+      edges.forEach(([a, b], i) => {
+        const [x1, y1] = pos.get(a), [x2, y2] = pos.get(b);
+        Object.entries({ x1, y1, x2, y2 }).forEach(([k, v]) => lines[i].setAttribute(k, v));
+      });
+      nodes.forEach((g, id) => { const [x, y] = pos.get(id); g.setAttribute('transform', `translate(${x},${y})`); });
+    };
+    return {
+      show(target, nodeClass, edgeClass) {
+        edges.forEach(([a, b], i) => lines[i].setAttribute('class', edgeClass(a, b)));
+        nodes.forEach((g, id) => g.setAttribute('class', 'node ' + nodeClass(id)));
+        cancelAnimationFrame(frame);
+        const from = current ?? target, start = performance.now();
+        const step = now => {
+          const k = Math.min(1, (now - start) / 600), e = k < .5 ? 2 * k * k : 1 - (2 - 2 * k) ** 2 / 2;
+          current = new Map([...target].map(([id, [x, y]]) => {
+            const [fx, fy] = from.get(id);
+            return [id, [fx + (x - fx) * e, fy + (y - fy) * e]];
+          }));
+          draw(current);
+          if (k < 1) frame = requestAnimationFrame(step);
+        };
+        frame = requestAnimationFrame(step);
+      },
+    };
+  }
+
+  // Fits points into a box, keeping the aspect ratio; y grows downwards.
+  function fitter(points, [left, top, width, height]) {
+    const xs = points.map(p => p[0]), ys = points.map(p => p[1]);
+    const minX = Math.min(...xs), minY = Math.min(...ys);
+    const spanX = Math.max(...xs) - minX || 1, spanY = Math.max(...ys) - minY || 1;
+    const s = Math.min(width / spanX, height / spanY, 60);
+    const dx = left + (width - spanX * s) / 2, dy = top + (height - spanY * s) / 2;
+    return ([x, y]) => [dx + (x - minX) * s, dy + (y - minY) * s];
+  }
+
+  const anchorClass = id => (id >= 1 && id <= 3 ? `a${id}` : '');
+
+  function drawStatic(svg, graph, positions, box, nodeClass, r) {
+    const toScreen = fitter([...positions.values()], box);
+    edgesOf(graph).forEach(([a, b]) => {
+      const [x1, y1] = toScreen(positions.get(a)), [x2, y2] = toScreen(positions.get(b));
+      svg.appendChild(svgEl('line', { x1, y1, x2, y2 }));
+    });
+    positions.forEach((p, id) => {
+      const [x, y] = toScreen(p);
+      const g = svgEl('g', { class: 'node ' + nodeClass(id), transform: `translate(${x},${y})` });
+      g.append(svgEl('circle', { r }));
+      if (r > 6) { g.append(svgEl('text', { 'font-size': r * 1.05 })); g.lastChild.textContent = id; }
+      svg.appendChild(g);
+    });
+    return toScreen;
+  }
+
+  // ---------- page ----------
+  if (typeof document !== 'undefined') {
+    const $ = id => document.getElementById(id);
+    const parsePoint = s => { const m = s.match(/^\s*(-?\d+)\s*,\s*(-?\d+)\s*$/); return m && [+m[1], +m[2]]; };
+    let state;
+
+    function load({ manual, targets, query }) {
+      $('manual').value = manual;
+      ['t1', 't2', 't3'].forEach((id, i) => $(id).value = targets[i].join(','));
+      $('query').value = query;
+      apply();
+    }
+
+    function apply() {
+      $('inputError').textContent = '';
+      let graph;
+      try {
+        graph = adjacency(parse($('manual').value));
+        if ([...graph.keys()].some(Number.isNaN) || !graph.size) throw new Error();
+      } catch { $('inputError').textContent = 'Could not parse the manual: expected lines like 5-7,6,2'; return; }
+      const targets = ['t1', 't2', 't3'].map(id => parsePoint($(id).value));
+      const query = Number($('query').value);
+      if (targets.some(t => !t)) { $('inputError').textContent = 'Targets must look like x,y'; return; }
+      if (!graph.has(query)) { $('inputError').textContent = `Light ${$('query').value} isn't in the manual`; return; }
+
+      const rows = layoutRows(graph);
+      const positions = rows && positionsOf(rows);
+      state = { graph, targets, query, rows, positions, rounds: peelRounds(graph), peel: 0, layout: 0 };
+      state.peelScene = scene($('peel'), graph);
+      state.layoutScene = scene($('layout'), graph);
+      renderPeel();
+      renderLayout();
+      renderOrientations();
+    }
+
+    function renderPeel() {
+      const { graph, rounds } = state;
+      const k = state.peel = Math.max(0, Math.min(state.peel, rounds.length - 1));
+      const degrees = rounds[k], last = k === rounds.length - 1;
+      const done = last && degrees.size === 1;
+      $('peelStep').textContent = `round ${k + 1} / ${rounds.length}`;
+      $('peelPrev').disabled = k === 0;
+      $('peelNext').disabled = last;
+      state.peelScene.show(
+        circlePositions(graph, 400, 210, 185),
+        id => !degrees.has(id) ? 'gone' : done ? 'hl' : `deg${Math.max(2, Math.min(4, degrees.get(id)))}`,
+        (a, b) => degrees.has(a) && degrees.has(b) ? 'strong' : 'off');
+      const remove = [...degrees.values()].filter(d => d < 4).length;
+      $('peelCaption').textContent =
+        done ? `Only light ${[...degrees.keys()][0]} is left: that's the middle of the grid. ✅` :
+        last ? 'Nothing is left to peel, so there is no single middle light (is the grid even-sized?). ❌' :
+        `${degrees.size} lights left. The ${remove} lights with fewer than 4 wires (the outer ring) go next; then the wires are counted again.`;
+    }
+
+    function renderLayout() {
+      const { graph, rows, positions } = state;
+      if (!rows || positions.size !== graph.size) {
+        $('layoutCaption').textContent = "This doesn't unfold into a square grid. ❌";
+        $('layoutStep').textContent = '';
+        $('layoutPrev').disabled = $('layoutNext').disabled = true;
+        return;
+      }
+      const k = state.layout = Math.max(0, Math.min(state.layout, rows.length));
+      $('layoutStep').textContent = `step ${k} / ${rows.length}`;
+      $('layoutPrev').disabled = k === 0;
+      $('layoutNext').disabled = k === rows.length;
+
+      const placed = new Set(rows.slice(0, k).flat());
+      const tangled = circlePositions(graph, 610, 210, 175);
+      const toGrid = fitter([...positions.values()], [30, 30, 360, 360]);
+      const target = new Map(sortedKeys(graph).map(id => [id, placed.has(id) ? toGrid(positions.get(id)) : tangled.get(id)]));
+      const newest = new Set(k ? rows[k - 1] : [rows[0][0]]);
+      state.layoutScene.show(target,
+        id => newest.has(id) ? 'hl' : placed.has(id) ? 'placed' : '',
+        (a, b) => placed.has(a) && placed.has(b) ? 'strong' : '');
+      $('layoutCaption').textContent =
+        k === 0 ? `Start at the corner with the smallest ID: light ${rows[0][0]} (2 wires).` :
+        k === 1 ? `Row 1: walk from light ${rows[0][0]} along the edge (lights with fewer than 4 wires) until the next corner, light ${rows[0].at(-1)}.` :
+        `Row ${k}: below each light of row ${k - 1} sits its only neighbour that isn't in row ${k - 1} or row ${k - 2}.` +
+        (k === rows.length ? ' Every light is placed. The orientation is arbitrary, so we fix it next.' : '');
+    }
+
+    function renderOrientations() {
+      const { graph, positions, targets, query } = state;
+      const container = $('orientations');
+      container.innerHTML = '';
+      $('result').innerHTML = '';
+      if (!positions || positions.size !== graph.size) { $('verdict').textContent = ''; return; }
+      if (![1, 2, 3].every(id => positions.has(id))) {
+        $('verdict').className = 'verdict bad';
+        $('verdict').textContent = '❌ The manual needs lights 1, 2 and 3.';
+        return;
+      }
+      const fmt = p => `${p[0]},${p[1]}`;
+      orientations.forEach(orientation => {
+        const ok = fits(positions, orientation, targets);
+        const card = document.createElement('div');
+        card.className = 'card' + (ok ? ' fits' : '');
+        const svg = svgEl('svg', { viewBox: '0 0 160 160' });
+        const oriented = new Map([...positions].map(([id, p]) => [id, orientation.apply(p)]));
+        drawStatic(svg, graph, oriented, [16, 16, 128, 128], anchorClass, Math.min(9, 60 / Math.sqrt(graph.size)));
+        card.appendChild(svg);
+        const check = i => {
+          const p = placeWith(positions, orientation, targets[0], i + 1);
+          const good = samePoint(p, targets[i]);
+          return `<div class="${good ? 'ok' : 'bad'}">${i + 1} → ${fmt(p)} ${good ? '✓' : '✗'}</div>`;
+        };
+        card.insertAdjacentHTML('beforeend', `<div>${orientation.name}</div>${check(1)}${check(2)}`);
+        container.appendChild(card);
+      });
+
+      const orientation = orientations.find(o => fits(positions, o, targets));
+      const v = $('verdict');
+      if (!orientation) {
+        v.className = 'verdict bad';
+        v.textContent = "❌ No rotation or flip puts lights 1, 2 and 3 on their targets.";
+        return;
+      }
+      const placed = new Map(sortedKeys(graph).map(id => [id, placeWith(positions, orientation, targets[0], id)]));
+      const svg = $('result');
+      const toScreen = drawStatic(svg, graph, placed, [60, 30, 700, 350],
+        id => id === query ? 'query' : anchorClass(id), nodeRadius(graph.size));
+      const xs = [...placed.values()].map(p => p[0]), ys = [...placed.values()].map(p => p[1]);
+      const [minX, maxX, minY, maxY] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+      [minX, maxX].forEach(x => {
+        const [sx] = toScreen([x, minY]);
+        const t = svgEl('text', { x: sx, y: 14, class: 'tick', 'text-anchor': 'middle' }); t.textContent = `x=${x}`; svg.appendChild(t);
+      });
+      [minY, maxY].forEach(y => {
+        const [, sy] = toScreen([minX, y]);
+        const t = svgEl('text', { x: 6, y: sy, class: 'tick', 'dominant-baseline': 'central' }); t.textContent = `y=${y}`; svg.appendChild(t);
+      });
+      v.className = 'verdict ok';
+      v.textContent = `✅ With "${orientation.name}", light ${query} ends up at ${fmt(placed.get(query))}.`;
+    }
+
+    $('peelPrev').onclick = () => { state.peel--; renderPeel(); };
+    $('peelNext').onclick = () => { state.peel++; renderPeel(); };
+    $('layoutPrev').onclick = () => { state.layout--; renderLayout(); };
+    $('layoutNext').onclick = () => { state.layout++; renderLayout(); };
+    $('apply').onclick = apply;
+    $('ex').onclick = () => load(EXAMPLE);
+    document.querySelectorAll('[data-n]').forEach(b => b.onclick = () => load(randomPuzzle(Number(b.dataset.n))));
+    load(EXAMPLE);
+  }
+</script>
+</body>
+</html>
