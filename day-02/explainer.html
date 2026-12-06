@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Day 2 – Fulminating Farmland: explainer</title>
+<style>
+  :root { --bg:#0f0f23; --fg:#cccccc; --dim:#666; --ok:#00cc00; --bad:#ff4444; --accent:#ffff66; }
+  body { background:var(--bg); color:var(--fg); font-family: "Source Code Pro", Consolas, monospace; max-width: 860px; margin: 2rem auto; padding: 0 1rem; line-height:1.5; }
+  h1, h2, h3 { color: var(--ok); font-weight: normal; }
+  h1 { text-shadow: 0 0 5px var(--ok); }
+  code { color: var(--accent); }
+  .controls { display:flex; gap:1rem; align-items:center; flex-wrap:wrap; margin: 1rem 0; }
+  input[type=text] { background:#10101a; color:var(--fg); border:1px solid #333; padding:.3rem .5rem; font: inherit; width: 100%; box-sizing: border-box; }
+  button { background:#10101a; color:var(--ok); border:1px solid #333; font: inherit; padding:.2rem .7rem; cursor:pointer; }
+  button:hover { border-color: var(--ok); }
+  button:disabled { color: var(--dim); cursor: default; border-color:#222; }
+  button.on { border-color: var(--accent); color: var(--accent); }
+  ol li { margin-bottom: .4rem; }
+  details { border:1px solid #333; padding:.5rem 1rem; margin: 1rem 0; }
+  summary { cursor:pointer; color: var(--ok); }
+  details ul li { margin-bottom: .4rem; }
+  .error { color: var(--bad); }
+  .caption { min-height: 3em; }
+  .verdict { font-size: 1.1rem; color: var(--ok); }
+
+  .r { background:#e74c3c; } .o { background:#e67e22; } .y { background:#f1c40f; }
+  .g { background:#2ecc71; } .b { background:#3498db; } .v { background:#9b59b6; }
+
+  .program { display:flex; flex-wrap:wrap; gap:2px; margin:.5rem 0; }
+  .program span { width:1.3rem; height:1.5rem; display:flex; align-items:center; justify-content:center; color:#111; font-weight:bold; border-radius:3px; opacity:.35; }
+  .program span.done { opacity:.8; }
+  .program span.now { opacity:1; outline:2px solid var(--accent); outline-offset:1px; }
+
+  .track { position:relative; overflow:hidden; height: 4.6rem; border:1px solid #222; background:#10101a; }
+  .strip { position:absolute; top:1.6rem; left:0; display:flex; transition: transform .4s; }
+  .strip span { position:relative; width:1.6rem; height:1.6rem; flex:none; display:flex; align-items:center; justify-content:center; color:#111; font-size:.8rem; border-right:1px solid #10101a; opacity:.75; }
+  .strip span.trail { opacity:1; box-shadow: inset 0 -4px 0 #fff8; }
+  .strip span small { position:absolute; top:1.7rem; color:var(--dim); font-size:.65rem; }
+  .robot { position:absolute; top:.1rem; width:1.6rem; text-align:center; transition: left .4s; font-size:1.1rem; }
+
+  .choices { display:grid; grid-template-columns: repeat(6, 1fr); gap:.4rem; margin:.6rem 0; }
+  .choice { border:1px solid #333; padding:.3rem; text-align:center; font-size:.85rem; }
+  .choice .sw { display:block; height:.6rem; margin-bottom:.2rem; }
+  .choice.empty { opacity:.3; }
+  .choice.best { border-color: var(--accent); color: var(--accent); }
+</style>
+</head>
+<body>
+<h1>--- Day 2: Fulminating Farmland ---</h1>
+
+<h2>The idea</h2>
+<ol>
+  <li><code>lookup src dest</code>: the distance from one color to the next waypoint of another, <code>(index dest − index src + 5) mod 6 + 1</code>. Same color gives 6, the next color 1.</li>
+  <li><strong>Part 1</strong>: <code>travel</code> puts the start <code>r</code> in front of the program, takes consecutive pairs and sums their <code>lookup</code>.</li>
+  <li><strong>Part 2</strong>: <code>greedyOrder</code> unfolds the program. At every step it picks the remaining instruction with the biggest <code>lookup</code> from the current color and removes one occurrence of it. Then <code>travel</code> as before.</li>
+</ol>
+
+<details>
+  <summary>Learn more: the math behind it</summary>
+  <ul>
+    <li><strong>Modular arithmetic</strong>: the waypoints are <code>ℤ/6ℤ</code> laid out on a line. The <code>+5 … +1</code> shift maps the remainder <code>0..5</code> to a distance <code>1..6</code>, so "same color" means a full lap of 6, not 0.</li>
+    <li><strong>Telescoping sum</strong>: the robot starts at position 0, so the total distance is simply its final position. The color under the robot is <code>position mod 6</code>.</li>
+    <li><strong>No ties</strong>: from a fixed color the six possible instructions have six different distances. So <code>maxBy</code> never has to break a tie, and the greedy order is unique.</li>
+    <li><strong>Greedy is a sort</strong>: from color <code>c</code> the best move is <code>c</code> again (6), then the color <em>before</em> <code>c</code> (5), and so on. So greedy uses up the current color, then steps backwards around the cycle. It always produces <code>r…v…b…g…y…o…</code>. For <code>rybryb</code> that's <code>rrbbyy</code>.</li>
+    <li><strong>Closed form</strong>: each move is 6 minus how far it steps <em>backwards</em> around the cycle. Greedy only steps back when switching colors, and never wraps. So the total is <code>6·L − back(last)</code>, where <code>last</code> is the last color in <code>r v b g y o</code> order that the program uses and <code>back(c) = (−index c) mod 6</code>. Check: <code>rybryb</code> → <code>36 − 4 = 32</code>.</li>
+    <li><strong>Greedy is also optimal</strong> (which the puzzle doesn't need, but it's nice): every order must visit each used color. Getting to color <code>c</code> takes at least <code>back(c)</code> backward steps in total. So no order beats <code>6·L − max back(c)</code>, which is exactly what greedy gets. A brute force over every permutation of random short programs agrees. In general greedy algorithms aren't optimal; this one is because of the cyclic structure.</li>
+  </ul>
+</details>
+
+<h2>Try it</h2>
+<div class="controls">
+  Examples:
+  <button data-ex="obbvb">obbvb</button>
+  <button data-ex="roygbv">roygbv</button>
+  <button data-ex="vbgyor">vbgyor</button>
+  <button data-ex="vvvvvv">vvvvvv</button>
+  <button data-ex="rybryb">rybryb</button>
+  <button data-ex="vrvbvg">vrvbvg</button>
+  <button data-ex="groovyyoyo">groovyyoyo</button>
+</div>
+<input id="program" type="text" spellcheck="false">
+<div id="inputError" class="error"></div>
+<div class="controls">
+  <button id="p1" class="on">part 1: as written</button>
+  <button id="p2">part 2: greedy rearranged</button>
+</div>
+
+<h3>Program</h3>
+<div id="programView" class="program"></div>
+
+<div id="choicesBox">
+  <h3>Part 2: pick the furthest move</h3>
+  <div id="choices" class="choices"></div>
+</div>
+
+<h3>The robot</h3>
+<div class="controls">
+  <button id="first">⏮</button>
+  <button id="prev">◀</button>
+  <span id="step"></span>
+  <button id="next">▶</button>
+  <button id="last">⏭</button>
+  <button id="play">play</button>
+</div>
+<div class="track"><div id="strip" class="strip"></div><div id="robot" class="robot">🤖</div></div>
+<p id="caption" class="caption"></p>
+<p id="verdict" class="verdict"></p>
+
+<script>
+  // ---------- puzzle logic (mirrors part1.fsx / part2.fsx) ----------
+  const COLORS = 'roygbv';
+  const NAMES = { r: 'red', o: 'orange', y: 'yellow', g: 'green', b: 'blue', v: 'violet' };
+
+  const lookup = (src, dest) => (COLORS.indexOf(dest) - COLORS.indexOf(src) + 5) % COLORS.length + 1;
+
+  const travel = (start, program) => {
+    let total = 0, at = start;
+    for (const c of program) { total += lookup(at, c); at = c; }
+    return total;
+  };
+
+  function greedyOrder(start, program) {
+    let location = start, remaining = [...program], order = '';
+    while (remaining.length) {
+      const next = remaining.reduce((best, c) => lookup(location, c) > lookup(location, best) ? c : best);
+      remaining.splice(remaining.indexOf(next), 1);
+      order += next;
+      location = next;
+    }
+    return order;
+  }
+
+  const part1 = program => travel('r', program);
+  const part2 = program => travel('r', greedyOrder('r', program));
+
+  // ---------- page ----------
+  if (typeof document !== 'undefined') {
+    const $ = id => document.getElementById(id);
+    const CELL = 1.6; // rem, must match .strip span
+    let state;
+
+    function load(text) {
+      $('program').value = text;
+      const program = text.trim().toLowerCase();
+      $('inputError').textContent = /^[roygbv]*$/.test(program) ? '' : 'Only the letters r, o, y, g, b and v are allowed.';
+      if ($('inputError').textContent || !program) return;
+      state = { original: program, mode: state?.mode ?? 1, k: 0 };
+      build();
+    }
+
+    function build() {
+      stop();
+      const program = state.mode === 1 ? state.original : greedyOrder('r', state.original);
+      const moves = [];
+      let at = 'r', pos = 0;
+      for (const c of program) { const d = lookup(at, c); pos += d; moves.push({ from: at, to: c, d, pos }); at = c; }
+      Object.assign(state, { program, moves, k: 0 });
+      $('p1').classList.toggle('on', state.mode === 1);
+      $('p2').classList.toggle('on', state.mode === 2);
+      $('choicesBox').style.display = state.mode === 2 ? '' : 'none';
+
+      const length = pos + 12;
+      $('strip').innerHTML = Array.from({ length }, (_, i) =>
+        `<span class="${COLORS[i % 6]}">${i % 6 === 0 ? `<small>${i}</small>` : ''}${COLORS[i % 6]}</span>`).join('');
+      render();
+    }
+
+    function render() {
+      const { program, moves, k } = state;
+      const pos = k ? moves[k - 1].pos : 0;
+      $('step').textContent = `move ${k} / ${moves.length}`;
+      $('first').disabled = $('prev').disabled = k === 0;
+      $('next').disabled = $('last').disabled = $('play').disabled = k === moves.length;
+
+      $('programView').innerHTML = [...program].map((c, i) =>
+        `<span class="${c} ${i < k - 1 ? 'done' : i === k - 1 ? 'now' : ''}">${c}</span>`).join('');
+
+      // track: keep the robot a few cells from the left edge
+      const cells = $('strip').children;
+      const from = k ? (k > 1 ? moves[k - 2].pos : 0) : 0;
+      [...cells].forEach((cell, i) => cell.classList.toggle('trail', k > 0 && i > from && i <= pos));
+      const shift = Math.max(0, pos - 6);
+      $('strip').style.transform = `translateX(${-shift * CELL}rem)`;
+      $('robot').style.left = `${(pos - shift) * CELL}rem`;
+
+      const m = moves[k - 1];
+      $('caption').textContent = k === 0
+        ? 'The robot starts on a red waypoint at position 0.'
+        : `${NAMES[m.from]} → next ${NAMES[m.to]}: distance ${m.d}. Now at position ${m.pos}.`;
+      $('verdict').textContent = k === moves.length ? `Total distance: ${pos} ✅` : `Distance so far: ${pos}`;
+
+      if (state.mode === 2) renderChoices();
+    }
+
+    function renderChoices() {
+      const { original, program, k } = state;
+      const at = k ? program[k - 1] : 'r';
+      const remaining = [...original];
+      [...program.slice(0, k)].forEach(c => remaining.splice(remaining.indexOf(c), 1));
+      const count = c => remaining.filter(x => x === c).length;
+      const options = [...COLORS].sort((a, b) => lookup(at, b) - lookup(at, a));
+      const best = options.find(c => count(c) > 0);
+      $('choices').innerHTML = options.map(c =>
+        `<div class="choice ${count(c) ? '' : 'empty'} ${c === best ? 'best' : ''}">
+           <span class="sw ${c}"></span>${c}: distance ${lookup(at, c)}<br>${count(c)} left</div>`).join('');
+      if (!best) $('choices').insertAdjacentHTML('beforeend', '<div style="grid-column:1/-1">No instructions left.</div>');
+    }
+
+    let timer;
+    const stop = () => { clearInterval(timer); timer = null; $('play').textContent = 'play'; };
+    const go = f => () => { stop(); f(); state.k = Math.max(0, Math.min(state.k, state.moves.length)); render(); };
+    $('first').onclick = go(() => state.k = 0);
+    $('prev').onclick = go(() => state.k--);
+    $('next').onclick = go(() => state.k++);
+    $('last').onclick = go(() => state.k = Infinity);
+    $('play').onclick = () => {
+      if (timer) return stop();
+      $('play').textContent = 'pause';
+      timer = setInterval(() => { state.k++; render(); if (state.k >= state.moves.length) stop(); }, 600);
+    };
+    $('p1').onclick = () => { state.mode = 1; build(); };
+    $('p2').onclick = () => { state.mode = 2; build(); };
+    $('program').onchange = () => load($('program').value);
+    document.querySelectorAll('[data-ex]').forEach(b => b.onclick = () => {
+      if (state) state.mode = ['rybryb', 'vrvbvg', 'groovyyoyo'].includes(b.dataset.ex) ? 2 : 1;
+      load(b.dataset.ex);
+    });
+    load('obbvb');
+  }
+</script>
+</body>
+</html>

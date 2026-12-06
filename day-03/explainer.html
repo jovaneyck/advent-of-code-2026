@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Day 3 – Foggy Forest: explainer</title>
+<style>
+  :root { --bg:#0f0f23; --fg:#cccccc; --dim:#666; --ok:#00cc00; --bad:#ff4444; --accent:#ffff66; }
+  body { background:var(--bg); color:var(--fg); font-family: "Source Code Pro", Consolas, monospace; max-width: 860px; margin: 2rem auto; padding: 0 1rem; line-height:1.5; }
+  h1, h2, h3 { color: var(--ok); font-weight: normal; }
+  h1 { text-shadow: 0 0 5px var(--ok); }
+  code { color: var(--accent); }
+  .controls { display:flex; gap:1rem; align-items:center; flex-wrap:wrap; margin: 1rem 0; }
+  textarea { background:#10101a; color:var(--fg); border:1px solid #333; padding:.3rem .5rem; font: inherit; width: 12rem; height: 10rem; resize: vertical; }
+  button { background:#10101a; color:var(--ok); border:1px solid #333; font: inherit; padding:.2rem .7rem; cursor:pointer; }
+  button:hover { border-color: var(--ok); }
+  button:disabled { color: var(--dim); cursor: default; border-color:#222; }
+  button.on { border-color: var(--accent); color: var(--accent); }
+  ol li { margin-bottom: .4rem; }
+  details { border:1px solid #333; padding:.5rem 1rem; margin: 1rem 0; }
+  summary { cursor:pointer; color: var(--ok); }
+  details ul li { margin-bottom: .4rem; }
+  .error { color: var(--bad); }
+  .caption { min-height: 3em; }
+  .verdict { font-size: 1.1rem; color: var(--ok); }
+  .examples button { margin: .15rem; }
+
+  .workspace { display:flex; gap:1.5rem; align-items:flex-start; flex-wrap:wrap; }
+  svg { display:block; width: 420px; max-width:100%; background:#10101a; border:1px solid #222; }
+  svg .cell { fill:transparent; cursor:pointer; }
+  svg .cell:hover { fill:#ffffff10; }
+  svg .dot { fill:#2a2a3a; pointer-events:none; }
+  svg .tree { fill:#2ecc71; pointer-events:none; }
+  svg .tree.corner { fill:var(--accent); }
+  svg polygon { fill:none; stroke-width:.08; pointer-events:none; }
+  svg polygon.all { stroke:#3498db; stroke-opacity:.45; }
+  svg polygon.one { stroke:var(--accent); stroke-width:.12; fill:#ffff6618; }
+  svg line.edge { stroke:var(--bad); stroke-width:.14; marker-end:url(#arrow); pointer-events:none; }
+</style>
+</head>
+<body>
+<h1>--- Day 3: Foggy Forest ---</h1>
+
+<h2>The idea</h2>
+<ol>
+  <li>Collect the <code>(row, col)</code> of every <code>#</code>.</li>
+  <li><strong>Part 1</strong>: a grid-aligned square is fixed by its top-left corner and its side <code>d</code>. For each tree, each tree further right <em>in the same row</em> gives a candidate <code>d</code>. It counts if trees exist at <code>(r+d, c)</code> and <code>(r+d, c+d)</code>.</li>
+  <li><strong>Part 2</strong>: a rotated square is fixed by one corner and one edge vector <code>(dr, dc)</code>. Turning that edge 90° gives <code>(dc, −dr)</code>, and <code>otherCorners</code> adds the two to reach the other three corners.</li>
+  <li>Only edges with <code>dr ≥ 0</code> and <code>dc ≥ 1</code> are tried. That way every square is counted exactly once (see below).</li>
+</ol>
+
+<details>
+  <summary>Learn more: the math behind it</summary>
+  <ul>
+    <li><strong>Rotation by 90°</strong>: in grid coordinates the rotation <code>R(dr, dc) = (dc, −dr)</code> is the matrix <code>[[0,1],[−1,0]]</code>. A square is <code>p, p+v, p+v+Rv, p+Rv</code>. Integer in, integer out, so all corners stay on the grid.</li>
+    <li><strong>Counting each square once</strong>: walking around a square in one direction gives the four edges <code>v, Rv, R²v, R³v</code>, one starting at each corner. The quarter plane <code>dr ≥ 0, dc ≥ 1</code> is a <em>fundamental domain</em> of the 4 rotations: exactly one of those four vectors lies in it. So of the 4 (corner, edge) pairs that describe a square, the code accepts exactly one. Part 1's edges are the special case <code>dr = 0</code>.</li>
+    <li><strong>Lattice squares</strong>: a square with edge <code>(a, b)</code> fits snugly in an axis-aligned <code>(a+b)×(a+b)</code> box. Each <code>s×s</code> box holds <code>s</code> such squares, with edges <code>(k, s−k)</code> for <code>k = 0..s−1</code>. In a full <code>n×n</code> forest that gives <code>Σ s·(n−s)² = n²(n²−1)/12</code> squares: 196 for <code>n = 7</code>. Only grid-aligned (<code>k = 0</code>) gives <code>Σ (n−s)²</code>: 30 for <code>n = 5</code>.</li>
+    <li><strong>Complexity</strong>: trying every edge from every tree costs <code>O(T·n²)</code> set lookups for <code>T</code> trees in an <code>n×n</code> map. Another option is to try every <em>pair</em> of trees as an edge, <code>O(T²)</code>, which is faster when the forest is sparse.</li>
+  </ul>
+</details>
+
+<h2>Try it</h2>
+<div class="controls examples">
+  Part 1 examples:
+  <button data-ex="#...#|.....|.....|.....|#...#">corners</button>
+  <button data-ex=".##..|.##.#|.....|#.##.|..##.">two</button>
+  <button data-ex="#.#.#|.....|#.#.#|.....|#.#.#">5 squares</button>
+  <button data-ex="#####|#####|#####|#####|#####">30 squares</button>
+</div>
+<div class="controls examples">
+  Part 2 examples:
+  <button data-ex=".#...|....#|.....|#....|...#.">tilted</button>
+  <button data-ex="..#..|.....|#...#|.....|..#..">diamond</button>
+  <button data-ex="..#....|....#..|.#....#|...#...|#....#.|..#....|....#..">6 tilted</button>
+  <button data-ex="#.###|.##.#|##.##|.#.#.|.##.#">5 squares</button>
+  <button data-ex="#######|#######|#######|#######|#######|#######|#######">196 squares</button>
+</div>
+<div class="controls">
+  <button id="p1">part 1: grid-aligned</button>
+  <button id="p2">part 2: any rotation</button>
+</div>
+
+<div class="workspace">
+  <div>
+    <svg id="map"></svg>
+    <p style="color:var(--dim);font-size:.85rem">Click a cell to plant or remove a tree.</p>
+  </div>
+  <div>
+    <textarea id="text" spellcheck="false"></textarea>
+    <div id="inputError" class="error"></div>
+  </div>
+</div>
+
+<div class="controls">
+  <button id="prev">◀</button>
+  <span id="step"></span>
+  <button id="next">▶</button>
+  <button id="play">play</button>
+</div>
+<p id="caption" class="caption"></p>
+<p id="verdict" class="verdict"></p>
+
+<script>
+  // ---------- puzzle logic (mirrors part1.fsx / part2.fsx) ----------
+  const parse = text => text.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+
+  const treesOf = map => map.flatMap((row, r) => [...row].flatMap((ch, c) => ch === '#' ? [[r, c]] : []));
+  const key = ([r, c]) => `${r},${c}`;
+
+  // A square is its 4 corners in walking order, plus how it was found.
+  function part1Squares(map) {
+    const trees = treesOf(map), has = new Set(trees.map(key));
+    const squares = [];
+    for (const [r, c] of trees)
+      for (const [, c2] of trees.filter(([r2, c2]) => r2 === r && c2 > c)) {
+        const d = c2 - c;
+        if (has.has(key([r + d, c])) && has.has(key([r + d, c + d])))
+          squares.push({ corner: [r, c], edge: [0, d], corners: [[r, c], [r, c + d], [r + d, c + d], [r + d, c]] });
+      }
+    return squares;
+  }
+
+  const otherCorners = ([r, c], [dr, dc]) => {
+    const [pr, pc] = [dc, -dr]; // edge rotated by 90°
+    return [[r + dr, c + dc], [r + pr, c + pc], [r + dr + pr, c + dc + pc]];
+  };
+
+  function part2Squares(map) {
+    const trees = treesOf(map), has = new Set(trees.map(key));
+    const maxSize = Math.max(map.length, map[0].length);
+    const squares = [];
+    for (const corner of trees)
+      for (let dr = 0; dr <= maxSize; dr++)
+        for (let dc = 1; dc <= maxSize; dc++) {
+          const [a, b, ab] = otherCorners(corner, [dr, dc]);
+          if (has.has(key(a)) && has.has(key(b)) && has.has(key(ab)))
+            squares.push({ corner, edge: [dr, dc], corners: [corner, a, ab, b] });
+        }
+    return squares;
+  }
+
+  // ---------- page ----------
+  if (typeof document !== 'undefined') {
+    const $ = id => document.getElementById(id);
+    const NS = 'http://www.w3.org/2000/svg';
+    const svgEl = (name, attrs = {}) => {
+      const el = document.createElementNS(NS, name);
+      Object.entries(attrs).forEach(([k, v]) => el.setAttribute(k, v));
+      return el;
+    };
+    let mode = 1, map = [], squares = [], k = 0;
+
+    function load(text) {
+      $('text').value = text;
+      const lines = parse(text);
+      const bad = !lines.length || lines.some(l => l.length !== lines[0].length || /[^#.]/.test(l));
+      $('inputError').textContent = bad ? 'Expected a rectangle of # and . characters.' : '';
+      if (bad) return;
+      map = lines;
+      squares = mode === 1 ? part1Squares(map) : part2Squares(map);
+      k = Math.min(k, squares.length);
+      render();
+    }
+
+    function toggle(r, c) {
+      map = map.map((row, i) => i !== r ? row : row.slice(0, c) + (row[c] === '#' ? '.' : '#') + row.slice(c + 1));
+      k = 0;
+      load(map.join('\n'));
+    }
+
+    function render() {
+      const rows = map.length, cols = map[0].length;
+      const svg = $('map');
+      svg.setAttribute('viewBox', `-0.5 -0.5 ${cols} ${rows}`);
+      svg.innerHTML = `<defs><marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#ff4444"/></marker></defs>`;
+      const current = k ? squares[k - 1] : null;
+      const cornerKeys = new Set(current ? current.corners.map(key) : []);
+
+      map.forEach((row, r) => [...row].forEach((ch, c) => {
+        const cell = svgEl('rect', { class: 'cell', x: c - .5, y: r - .5, width: 1, height: 1 });
+        cell.onclick = () => toggle(r, c);
+        svg.appendChild(cell);
+        svg.appendChild(ch === '#'
+          ? svgEl('circle', { class: 'tree' + (cornerKeys.has(key([r, c])) ? ' corner' : ''), cx: c, cy: r, r: .3 })
+          : svgEl('circle', { class: 'dot', cx: c, cy: r, r: .07 }));
+      }));
+
+      const points = sq => sq.corners.map(([r, c]) => `${c},${r}`).join(' ');
+      if (current) {
+        svg.insertBefore(svgEl('polygon', { class: 'one', points: points(current) }), svg.querySelector('circle'));
+        const [r, c] = current.corner, [dr, dc] = current.edge;
+        svg.appendChild(svgEl('line', { class: 'edge', x1: c, y1: r, x2: c + dc * .85, y2: r + dr * .85 }));
+      } else {
+        squares.forEach(sq => svg.insertBefore(svgEl('polygon', { class: 'all', points: points(sq) }), svg.querySelector('circle')));
+      }
+
+      $('step').textContent = k ? `square ${k} / ${squares.length}` : `all ${squares.length} squares`;
+      $('prev').disabled = k === 0;
+      $('next').disabled = $('play').disabled = k === squares.length;
+      const fmt = ([r, c]) => `(${r},${c})`;
+      $('caption').textContent = !current
+        ? 'Step through the squares in the order the code finds them.'
+        : mode === 1
+          ? `Top-left corner ${fmt(current.corner)}, side ${current.edge[1]}: the tree at ${fmt(current.corners[1])} is in the same row; ${fmt(current.corners[3])} and ${fmt(current.corners[2])} are there too.`
+          : `Corner ${fmt(current.corner)} with edge (dr, dc) = (${current.edge}) (red arrow). Rotating the edge gives (${current.edge[1]}, ${-current.edge[0]}): corners ${current.corners.slice(1).map(fmt).join(', ')}. Side² = ${current.edge[0] ** 2 + current.edge[1] ** 2}.`;
+      $('verdict').textContent = `${squares.length} square${squares.length === 1 ? '' : 's'}`;
+      $('p1').classList.toggle('on', mode === 1);
+      $('p2').classList.toggle('on', mode === 2);
+    }
+
+    let timer;
+    const stop = () => { clearInterval(timer); timer = null; $('play').textContent = 'play'; };
+    $('prev').onclick = () => { stop(); k--; render(); };
+    $('next').onclick = () => { stop(); k++; render(); };
+    $('play').onclick = () => {
+      if (timer) return stop();
+      $('play').textContent = 'pause';
+      timer = setInterval(() => { k++; render(); if (k >= squares.length) stop(); }, 700);
+    };
+    const setMode = m => { stop(); mode = m; k = 0; load($('text').value); };
+    $('p1').onclick = () => setMode(1);
+    $('p2').onclick = () => setMode(2);
+    $('text').oninput = () => { stop(); k = 0; load($('text').value); };
+    document.querySelectorAll('[data-ex]').forEach(b => b.onclick = () => {
+      stop(); k = 0;
+      mode = b.parentElement.textContent.trim().startsWith('Part 2') ? 2 : 1;
+      load(b.dataset.ex.split('|').join('\n'));
+    });
+    load('#.#.#\n.....\n#.#.#\n.....\n#.#.#');
+  }
+</script>
+</body>
+</html>

@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Day 1 – Dusty Shed: explainer</title>
+<style>
+  :root { --bg:#0f0f23; --fg:#cccccc; --dim:#666; --ok:#00cc00; --bad:#ff4444; --accent:#ffff66; }
+  body { background:var(--bg); color:var(--fg); font-family: "Source Code Pro", Consolas, monospace; max-width: 860px; margin: 2rem auto; padding: 0 1rem; line-height:1.5; }
+  h1, h2, h3 { color: var(--ok); font-weight: normal; }
+  h1 { text-shadow: 0 0 5px var(--ok); }
+  code { color: var(--accent); }
+  .controls { display:flex; gap:1rem; align-items:center; flex-wrap:wrap; margin: 1rem 0; }
+  textarea { background:#10101a; color:var(--fg); border:1px solid #333; padding:.3rem .5rem; font: inherit; width: 100%; box-sizing: border-box; height: 6rem; resize: vertical; }
+  button { background:#10101a; color:var(--ok); border:1px solid #333; font: inherit; padding:.2rem .7rem; cursor:pointer; }
+  button:hover { border-color: var(--ok); }
+  button.on { border-color: var(--accent); color: var(--accent); }
+  ol li { margin-bottom: .4rem; }
+  details { border:1px solid #333; padding:.5rem 1rem; margin: 1rem 0; }
+  summary { cursor:pointer; color: var(--ok); }
+  details ul li { margin-bottom: .4rem; }
+  .error { color: var(--bad); }
+  .verdict { font-size: 1.1rem; }
+  .verdict.ok { color: var(--ok); } .verdict.bad { color: var(--bad); }
+  .warn { color: #e67e22; }
+
+  .bars { display:flex; flex-direction:column; gap:3px; margin: 1rem 0; }
+  .bar { display:flex; align-items:center; gap:.6rem; }
+  .bar .id { width: 4rem; text-align:right; }
+  .bar .fill { height: 1.1rem; background:#2a2a3a; transition: width .5s; min-width: 2px; }
+  .bar .n { color: var(--dim); font-size:.85rem; }
+  .bar.pick .fill { background: var(--ok); }
+  .bar.pick .id { color: var(--ok); }
+  .bar.tie .fill { background: #e67e22; }
+  .legend span { display:inline-block; width:.8rem; height:.8rem; vertical-align:middle; margin: 0 .3rem 0 .8rem; }
+</style>
+</head>
+<body>
+<h1>--- Day 1: Dusty Shed ---</h1>
+
+<h2>The idea</h2>
+<ol>
+  <li><code>Seq.countBy int</code> turns the list of IDs into <code>(id, count)</code> pairs: a histogram.</li>
+  <li><strong>Part 1</strong>: <code>Seq.sortByDescending snd</code> puts the most common IDs first. Take 3 and multiply the IDs, not the counts.</li>
+  <li><strong>Part 2</strong>: the same, with <code>Seq.sortBy snd</code>, so the least common IDs come first.</li>
+</ol>
+
+<details>
+  <summary>Learn more: the math behind it</summary>
+  <ul>
+    <li><strong>Frequency table</strong>: counting is one pass, <code>O(n)</code> with a hash map. The most common value is the <em>mode</em> of the list. Part 1 asks for the top-3 modes, part 2 for the 3 rarest values.</li>
+    <li><strong>Top-k selection</strong>: sorting all <code>m</code> distinct IDs costs <code>O(m log m)</code>. A heap of size <code>k</code> does it in <code>O(m log k)</code>, and quickselect in <code>O(m)</code> on average. With <code>m ≤ 1000</code> three-digit IDs, sorting is fine.</li>
+    <li><strong>Counting sort</strong>: the IDs are 3-digit numbers, so an array of 1000 counters works instead of a hash map. That's the bucket idea behind counting sort.</li>
+    <li><strong>Ties</strong>: "the three most common" is only well defined if the 3rd and 4th place have different counts. F#'s <code>sortBy</code> is <em>stable</em>, so a tie would go to whichever ID appears first in the list. The puzzle inputs avoid this. The chart below flags it in orange if your list has a tie.</li>
+  </ul>
+</details>
+
+<h2>Try it</h2>
+<div class="controls">
+  Examples:
+  <button id="ex">puzzle example</button>
+  <button id="random">random list</button>
+</div>
+<textarea id="ids" spellcheck="false"></textarea>
+<div id="inputError" class="error"></div>
+<div class="controls">
+  <button id="most" class="on">part 1: most common</button>
+  <button id="least">part 2: least common</button>
+</div>
+<div class="legend"><span style="background:var(--ok)"></span>picked<span style="background:#e67e22"></span>tied with a pick, but left out</div>
+<div id="bars" class="bars"></div>
+<p id="verdict" class="verdict"></p>
+
+<script>
+  // ---------- puzzle logic (mirrors part1.fsx / part2.fsx) ----------
+  const parse = text => text.split(/\s+/).filter(Boolean).map(Number);
+
+  // [id, count] in order of first appearance, like Seq.countBy.
+  const countBy = ids => [...ids.reduce((m, id) => m.set(id, (m.get(id) ?? 0) + 1), new Map())];
+
+  // Stable sort, like Seq.sortBy / Seq.sortByDescending.
+  const ranked = (ids, mostCommon) =>
+    countBy(ids).sort((a, b) => mostCommon ? b[1] - a[1] : a[1] - b[1]);
+
+  const solve = (ids, mostCommon) => ranked(ids, mostCommon).slice(0, 3).map(([id]) => id).reduce((a, b) => a * b);
+
+  const EXAMPLE = '57 57 55 57 76 78 57 45 43 78 43 76 43 78 57 45 57 76 43 43 76'.split(' ').join('\n');
+
+  // ---------- page ----------
+  if (typeof document !== 'undefined') {
+    const $ = id => document.getElementById(id);
+    let mostCommon = true;
+
+    function render() {
+      const ids = parse($('ids').value);
+      $('inputError').textContent = '';
+      $('bars').innerHTML = '';
+      $('verdict').textContent = '';
+      if (ids.some(Number.isNaN)) { $('inputError').textContent = 'Expected one number per line.'; return; }
+      const order = ranked(ids, mostCommon);
+      if (order.length < 3) { $('inputError').textContent = 'Need at least 3 distinct IDs.'; return; }
+
+      const picked = order.slice(0, 3);
+      const edge = picked[2][1];
+      const max = Math.max(...order.map(([, n]) => n));
+      order.forEach(([id, n], i) => {
+        const row = document.createElement('div');
+        row.className = 'bar' + (i < 3 ? ' pick' : n === edge ? ' tie' : '');
+        row.innerHTML = `<span class="id">${id}</span><span class="fill" style="width:${60 * n / max}%"></span><span class="n">×${n}</span>`;
+        $('bars').appendChild(row);
+      });
+
+      const tie = order.length > 3 && order[3][1] === edge;
+      const v = $('verdict');
+      v.className = 'verdict ' + (tie ? 'bad' : 'ok');
+      v.innerHTML = `${picked.map(([id]) => id).join(' × ')} = ${solve(ids, mostCommon)}` +
+        (tie ? `<br><span class="warn">⚠ The 3rd and 4th place both appear ${edge}×: the answer depends on which comes first in the list.</span>` : ' ✅');
+    }
+
+    function randomList() {
+      const n = 6 + Math.floor(Math.random() * 6);
+      const ids = Array.from({ length: n }, () => 100 + Math.floor(Math.random() * 900));
+      return ids.flatMap((id, i) => Array(1 + i + Math.floor(Math.random() * 2)).fill(id))
+        .sort(() => Math.random() - .5).join('\n');
+    }
+
+    const setMode = most => { mostCommon = most; $('most').classList.toggle('on', most); $('least').classList.toggle('on', !most); render(); };
+    $('most').onclick = () => setMode(true);
+    $('least').onclick = () => setMode(false);
+    $('ids').oninput = render;
+    $('ex').onclick = () => { $('ids').value = EXAMPLE; render(); };
+    $('random').onclick = () => { $('ids').value = randomList(); render(); };
+    $('ids').value = EXAMPLE;
+    render();
+  }
+</script>
+</body>
+</html>
