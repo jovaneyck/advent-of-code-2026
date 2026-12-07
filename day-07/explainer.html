@@ -1,0 +1,635 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Day 7 – Lava Flows: explainer</title>
+<style>
+  :root { --bg:#0f0f23; --fg:#cccccc; --dim:#666; --ok:#00cc00; --bad:#ff4444; --accent:#ffff66; --mid:#c39bd3; --off:#5dade2; }
+  body { background:var(--bg); color:var(--fg); font-family: "Source Code Pro", Consolas, monospace; max-width: 860px; margin: 2rem auto; padding: 0 1rem; line-height:1.5; }
+  h1, h2, h3 { color: var(--ok); font-weight: normal; }
+  h1 { text-shadow: 0 0 5px var(--ok); }
+  code { color: var(--accent); }
+  .controls { display:flex; gap:1rem; align-items:center; flex-wrap:wrap; margin: 1rem 0; }
+  input[type=text], textarea { background:#10101a; color:var(--fg); border:1px solid #333; padding:.3rem .5rem; font: inherit; }
+  input[type=text] { width: 7rem; }
+  input[type=range] { flex:1; min-width: 160px; accent-color: var(--ok); }
+  textarea { width: 100%; box-sizing: border-box; height: 9rem; resize: vertical; }
+  button { background:#10101a; color:var(--ok); border:1px solid #333; font: inherit; padding:.2rem .7rem; cursor:pointer; }
+  button:hover { border-color: var(--ok); }
+  button:disabled { color: var(--dim); cursor: default; border-color:#222; }
+  ol li { margin-bottom: .4rem; }
+  details { border:1px solid #333; padding:.5rem 1rem; margin: 1rem 0; }
+  summary { cursor:pointer; color: var(--ok); }
+  details ul li { margin-bottom: .4rem; }
+  .error { color: var(--bad); }
+  .caption { min-height: 3em; }
+  .verdict { font-size: 1.1rem; }
+  .ok { color: var(--ok); } .bad { color: var(--bad); } .dim { color: var(--dim); } .hl { color: var(--accent); }
+
+  .split { display:grid; grid-template-columns: 1fr 1fr; gap: .8rem; }
+  @media (max-width: 700px) { .split { grid-template-columns: 1fr; } }
+  svg { display:block; width:100%; background:#10101a; border:1px solid #222; }
+  svg .edge { stroke:#444; stroke-width:1.5; fill:none; }
+  svg .edge.offset { stroke:var(--off); }
+  svg .edge.between { stroke:var(--mid); stroke-dasharray: 4 3; }
+  svg .edge.equal { stroke:var(--accent); stroke-width:2.5; stroke-dasharray: 2 4; }
+  svg .edge.faded { opacity:.25; }
+  .node circle { fill:#2a2a3a; stroke:#555; stroke-width:1.5; transition: fill .4s; }
+  .node text { fill:#ccc; text-anchor:middle; dominant-baseline:central; font-family: inherit; font-size: 10px; pointer-events:none; }
+  .node.known circle { fill:var(--ok); }
+  .node.known text, .node.current text { fill:#111; font-weight:bold; }
+  .node.current circle { fill:var(--accent); }
+  .node.undefined circle { stroke:var(--bad); stroke-dasharray: 3 2; }
+  .node.target circle { stroke:#fff; stroke-width:3; }
+  svg .pt { fill:var(--ok); }
+  svg .pt.target { fill:#fff; stroke:var(--bad); stroke-width:2; }
+  svg .lbl { fill:#ccc; font-size:11px; font-family: inherit; }
+  svg .construct { stroke:#555; stroke-width:1; fill:none; }
+  svg .construct.offset { stroke:var(--off); }
+  svg .construct.between { stroke:var(--mid); stroke-dasharray: 4 3; }
+  .legend span { display:inline-block; width:.8rem; height:.8rem; vertical-align:middle; margin: 0 .3rem 0 .8rem; }
+  .legend .line { height:0; border-top:2px solid; width:1.2rem; border-radius:0; }
+
+  .stack { display:flex; gap:.3rem; flex-wrap:wrap; min-height:1.8em; align-items:center; }
+  .stack .item { border:1px solid #333; padding:0 .4rem; }
+  .stack .item:first-child { border-color: var(--accent); color: var(--accent); }
+
+  .attempts { width:100%; border-collapse: collapse; }
+  .attempts td { padding:.25rem .4rem; border-bottom:1px solid #222; }
+  .attempts tr { cursor:pointer; }
+  .attempts tr:hover td, .attempts tr.sel td { background:#18182a; }
+  .attempts tr.sel td:first-child { color: var(--accent); }
+  .bar { height: .8rem; background:#222; position:relative; min-width: 120px; }
+  .bar div { height:100%; background: var(--ok); transition: width .4s; }
+
+  .eq { white-space: pre; overflow-x:auto; }
+  .ops { color: var(--dim); }
+  .ops li { margin:0; }
+  .pivots { width:100%; border-collapse: collapse; font-size:.9rem; }
+  .pivots td { padding:.1rem .5rem; border-bottom:1px solid #1d1d2d; white-space: nowrap; }
+  .pivots td:first-child { color: var(--dim); width: 5rem; }
+  .pivots tr.new td { color: var(--accent); }
+  .pivots tr.touched td:last-child { color: var(--off); }
+  .pivots tr.target td:first-child { color:#fff; font-weight:bold; }
+  .scroll { max-height: 22rem; overflow-y:auto; border:1px solid #222; padding:.3rem; }
+  .rowops { display:grid; grid-template-columns: repeat(3, 1fr); gap:.6rem; }
+  .rowops .card { border:1px solid #333; padding:.5rem; font-size:.85rem; }
+  .rowops .card b { color: var(--ok); font-weight: normal; }
+</style>
+</head>
+<body>
+<h1>--- Day 7: Lava Flows ---</h1>
+
+<h2>The idea</h2>
+<ol>
+  <li>Each line places a location: absolutely (<code>is at</code>), relative to another one (<code>from</code>), or as the midpoint of two others (<code>between</code>). <code>parse</code> turns them into <code>At</code>, <code>Offset</code> and <code>Between</code>.</li>
+  <li><strong>Part 1</strong>, <code>locate</code>: work <em>backwards</em> from <code>SHOVEL</code>. A name goes on a stack. If its inputs aren't known yet, they're pushed on top of it. Results go into a memo table. Only names <code>SHOVEL</code> depends on are ever looked at, so junk such as <code>G is +0,-0 from H</code> (where <code>H</code> doesn't exist) never gets in the way.</li>
+  <li><strong>Part 2</strong> breaks this immediately: <code>X is between PCH and FTH</code>, and <em>no line says where <code>PCH</code> or <code>FTH</code> is</em>. Working backwards is stuck at step one.</li>
+  <li><strong>The detour</strong>: I tried patching it with deduction rules. First, solve each instruction for whichever name is missing, not just the left-hand side. Then treat identical definitions as the same point (<code>CD</code> and <code>X</code> are both between <code>FTH</code> and <code>PCH</code>, so <code>X = CD</code>). Every rule unlocked one pattern and revealed the next one. In my real input <code>X</code> sat in a huge group of unresolved names.</li>
+  <li><strong>The step back</strong>: every instruction is a <em>linear equation</em>. Gauss–Jordan elimination using only two row operations, <code>scale</code> and <code>add</code>, finds out what the equations pin down. <code>X</code> is known exactly when its pivot row mentions no other name.</li>
+</ol>
+
+<details>
+  <summary>Learn more: the math behind it</summary>
+  <ul>
+    <li><strong>Each line as an equation</strong> (x and y share the coefficients, each has its own constant):
+      <code>At</code>: <code>n = c</code>, <code>Offset</code>: <code>n − from = d</code>, <code>Between</code>: <code>2n − a − b = 0</code>. The last one is <code>n = (a+b)/2</code> multiplied by 2 so no fractions appear. Equations have no direction, so the same equation can be solved for <code>n</code>, <code>a</code> or <code>b</code>.</li>
+    <li><strong>Elementary row operations</strong>: swapping two equations, scaling one by a non-zero <code>k</code>, or adding a multiple of one to another never changes the set of solutions. In a matrix, swaps move a pivot into position. Here pivots are stored in a <code>Map</code> keyed by name, so rows have no order and swapping is never needed.</li>
+    <li><strong>Fraction-free elimination</strong>: textbook elimination divides the pivot row by its pivot coefficient, which brings in fractions. <code>eliminate</code> cross-multiplies instead, <code>p·row − c·pivot</code>, and <code>normalize</code> divides out the gcd so the numbers stay small. Bareiss's algorithm (1968) is the systematic version of this.</li>
+    <li><strong>When is a name determined?</strong> In reduced row echelon form, every non-pivot name is <em>free</em>: you can pick its value and the rest of the system still has a solution. So a name is fixed by the equations exactly when its pivot row contains no free names. Equivalently, its unit vector lies in the row space of the system.</li>
+    <li><strong>Why the rules were never going to be enough</strong>: "same midpoint", "same offset" and "same left-hand side" are each one specific way of subtracting two equations. Elimination tries every combination of every equation. The patches were rediscovering linear algebra one case at a time.</li>
+    <li><strong>Cost</strong>: about 800 equations and 900 names, with sparse rows in a <code>Map</code>. Every equation is reduced against every pivot, so this is roughly <code>O(n²)</code> row operations, which takes a few seconds in <code>fsi</code>.</li>
+  </ul>
+</details>
+
+<h2>Try it</h2>
+<div class="controls">
+  Examples:
+  <button id="ex1">part 1 example (find SHOVEL)</button>
+  <button id="ex2">part 2 style example (find X)</button>
+</div>
+<textarea id="input" spellcheck="false"></textarea>
+<div class="controls">
+  <label>find <input id="target" type="text"></label>
+  <button id="apply">apply</button>
+</div>
+<div id="inputError" class="error"></div>
+<div class="legend">
+  <span style="background:var(--ok);border-radius:50%"></span>known
+  <span style="background:var(--accent);border-radius:50%"></span>current
+  <span style="border:2px dashed var(--bad);border-radius:50%;box-sizing:border-box"></span>no line defines it
+  <span class="line" style="border-color:var(--off)"></span>offset
+  <span class="line" style="border-color:var(--mid);border-top-style:dashed"></span>between
+  <span class="line" style="border-color:var(--accent);border-top-style:dotted"></span>equal
+</div>
+
+<h3>Part 1: work backwards with a stack and a memo table</h3>
+<div class="controls">
+  <button id="p1Prev">◀</button>
+  <span id="p1Step"></span>
+  <button id="p1Next">▶</button>
+  <input id="p1Slider" type="range" min="0" value="0">
+</div>
+<div>stack: <span id="p1Stack" class="stack"></span></div>
+<div class="split">
+  <svg id="p1Graph" viewBox="0 0 400 320"></svg>
+  <svg id="p1Plot" viewBox="0 0 400 320"></svg>
+</div>
+<p id="p1Caption" class="caption"></p>
+
+<h3>Part 2: the detour</h3>
+<p>Click an attempt to see which names it manages to place. The numbers for the real puzzle input come from our actual run of each attempt.</p>
+<table class="attempts" id="attempts"></table>
+<div class="split" style="margin-top:.8rem">
+  <svg id="p2Graph" viewBox="0 0 400 320"></svg>
+  <svg id="p2Plot" viewBox="0 0 400 320"></svg>
+</div>
+<p id="p2Caption" class="caption"></p>
+
+<h3>Part 2: the linear solver, one equation at a time</h3>
+<div class="rowops">
+  <div class="card"><b>1. swap</b><br>not needed: each pivot row is looked up by its name in a <code>Map</code></div>
+  <div class="card"><b>2. scale</b><br><code>k·row</code>, and <code>normalize</code> = scale by 1/gcd</div>
+  <div class="card"><b>3. add</b><br><code>row₁ + row₂</code>; terms that cancel are dropped</div>
+</div>
+<div class="controls">
+  <button id="lsPrev">◀</button>
+  <span id="lsStep"></span>
+  <button id="lsNext">▶</button>
+  <input id="lsSlider" type="range" min="0" value="0">
+</div>
+<div id="lsDetail"></div>
+<h3>Pivot rows</h3>
+<div id="lsPivots" class="scroll"></div>
+<p id="lsVerdict" class="verdict"></p>
+
+<script>
+  // ---------- puzzle logic (mirrors part1.fsx / part2.fsx) ----------
+  function parse(text) {
+    return text.split(/\r?\n/).map(l => l.trim()).filter(Boolean).map(line => {
+      const w = line.split(' ');
+      const xy = s => { const [x, y] = s.split(',').map(Number); if (Number.isNaN(x + y)) throw new Error(line); return [x, y]; };
+      if (w.length === 4 && w[1] === 'is' && w[2] === 'at') { const [x, y] = xy(w[3]); return { kind: 'at', name: w[0], x, y, line }; }
+      if (w.length === 5 && w[1] === 'is' && w[3] === 'from') { const [dx, dy] = xy(w[2]); return { kind: 'offset', name: w[0], dx, dy, from: w[4], line }; }
+      if (w.length === 6 && w[1] === 'is' && w[2] === 'between' && w[4] === 'and') return { kind: 'between', name: w[0], a: w[3], b: w[5], line };
+      throw new Error(line);
+    });
+  }
+  const depsOf = i => i.kind === 'at' ? [] : i.kind === 'offset' ? [i.from] : [i.a, i.b];
+  const namesOf = i => [i.name, ...depsOf(i)];
+  const fmt = p => `${p[0]},${p[1]}`;
+
+  // Part 1: explicit stack + memo, every step recorded.
+  function part1Trace(instructions, target) {
+    const byName = new Map(instructions.map(i => [i.name, i]));
+    const memo = new Map();
+    let stack = [target];
+    const steps = [];
+    const record = (current, text, status) => steps.push({ stack: [...stack], memo: new Map(memo), current, text, status });
+    record(null, `Push ${target} on the stack.`);
+    while (stack.length) {
+      if (steps.length > 2000) { record(null, 'Gave up after 2000 steps: the instructions go round in a circle.', 'bad'); return steps; }
+      const [name, ...rest] = stack;
+      if (memo.has(name)) { stack = rest; continue; }
+      const instruction = byName.get(name);
+      if (!instruction) { record(name, `No line says where ${name} is. Working backwards is stuck. ❌`, 'bad'); return steps; }
+      const missing = [...new Set(depsOf(instruction).filter(d => !memo.has(d)))];
+      if (missing.length) {
+        stack = [...missing, ...stack];
+        record(name, `"${instruction.line}": ${missing.join(' and ')} must be found first, so push ${missing.length > 1 ? 'them' : 'it'} on top.`);
+        continue;
+      }
+      const p = instruction.kind === 'at' ? [instruction.x, instruction.y]
+        : instruction.kind === 'offset' ? [memo.get(instruction.from)[0] + instruction.dx, memo.get(instruction.from)[1] + instruction.dy]
+        : [0, 1].map(k => Math.trunc((memo.get(instruction.a)[k] + memo.get(instruction.b)[k]) / 2));
+      memo.set(name, p);
+      stack = rest;
+      record(name, `"${instruction.line}" → ${name} = ${fmt(p)}. Pop it.`);
+    }
+    record(target, `${target} is at ${fmt(memo.get(target))}. ✅`, 'ok');
+    return steps;
+  }
+
+  // Detour attempt 2: solve each instruction for whichever single name is missing, repeat until stuck.
+  function deduce(known, i) {
+    const k = n => known.get(n);
+    if (i.kind === 'at') return [[i.name, [i.x, i.y]]];
+    if (i.kind === 'offset') {
+      if (!k(i.name) && k(i.from)) return [[i.name, [k(i.from)[0] + i.dx, k(i.from)[1] + i.dy]]];
+      if (k(i.name) && !k(i.from)) return [[i.from, [k(i.name)[0] - i.dx, k(i.name)[1] - i.dy]]];
+      return [];
+    }
+    const [m, a, b] = [k(i.name), k(i.a), k(i.b)];
+    if (!m && a && b) return [[i.name, [0, 1].map(j => Math.trunc((a[j] + b[j]) / 2))]];
+    if (m && a && !b) return [[i.b, [0, 1].map(j => 2 * m[j] - a[j])]];
+    if (m && !a && b) return [[i.a, [0, 1].map(j => 2 * m[j] - b[j])]];
+    return [];
+  }
+  function propagate(instructions) {
+    const known = new Map();
+    let pending = instructions;
+    for (;;) {
+      const before = known.size;
+      pending.forEach(i => deduce(known, i).forEach(([n, p]) => known.set(n, p)));
+      pending = pending.filter(i => !namesOf(i).every(n => known.has(n)));
+      if (known.size === before) return known;
+    }
+  }
+
+  // Detour attempts 3 and 4: identical definitions are the same point; rewrite as a zero offset.
+  function unify(instructions, kinds) {
+    const keyOf = i =>
+      i.kind === 'between' && kinds.includes('between') ? `between ${[i.a, i.b].sort().join(' and ')}` :
+      i.kind === 'offset' && kinds.includes('offset') ? `${i.dx},${i.dy} from ${i.from}` : null;
+    const first = new Map();
+    instructions.forEach(i => { const key = keyOf(i); if (key && !first.has(key)) first.set(key, i.name); });
+    const equalities = [];
+    const rewritten = instructions.map(i => {
+      const key = keyOf(i);
+      if (!key || first.get(key) === i.name) return i;
+      equalities.push([i.name, first.get(key), key]);
+      return { kind: 'offset', name: i.name, dx: 0, dy: 0, from: first.get(key), line: `${i.name} is +0,+0 from ${first.get(key)}` };
+    });
+    return { rewritten, equalities };
+  }
+
+  // The linear solver: equations with BigInt coefficients, x and y constants side by side.
+  const abs = a => a < 0n ? -a : a;
+  const gcd = (a, b) => { a = abs(a); b = abs(b); while (b) [a, b] = [b, a % b]; return a; };
+  function equationOf(i) {
+    const coef = new Map();
+    const term = (n, c) => { const t = (coef.get(n) ?? 0n) + c; t === 0n ? coef.delete(n) : coef.set(n, t); };
+    if (i.kind === 'at') { term(i.name, 1n); return { coef, c: [BigInt(i.x), BigInt(i.y)] }; }
+    if (i.kind === 'offset') { term(i.name, 1n); term(i.from, -1n); return { coef, c: [BigInt(i.dx), BigInt(i.dy)] }; }
+    term(i.name, 2n); term(i.a, -1n); term(i.b, -1n);
+    return { coef, c: [0n, 0n] };
+  }
+  const scale = (k, e) => ({ coef: new Map([...e.coef].map(([n, c]) => [n, k * c])), c: e.c.map(v => k * v) });
+  const add = (e1, e2) => {
+    const coef = new Map(e1.coef);
+    e2.coef.forEach((c, n) => { const t = (coef.get(n) ?? 0n) + c; t === 0n ? coef.delete(n) : coef.set(n, t); });
+    return { coef, c: [e1.c[0] + e2.c[0], e1.c[1] + e2.c[1]] };
+  };
+  const normalize = e => {
+    const g = [...e.coef.values(), ...e.c].reduce(gcd, 0n);
+    return g <= 1n ? e : { coef: new Map([...e.coef].map(([n, c]) => [n, c / g])), c: e.c.map(v => v / g) };
+  };
+  const eliminate = (name, pivot, e) => {
+    const c = e.coef.get(name);
+    if (c === undefined) return null;
+    const p = pivot.coef.get(name);
+    return { e: normalize(add(scale(p, e), scale(-c, pivot))), op: `${name}: ${p}·row ${c < 0n ? '+' : '−'} ${abs(c)}·pivot[${name}]` };
+  };
+  function formatEquation(e, first) {
+    const names = [...e.coef.keys()].sort((a, b) => (b === first) - (a === first) || (a < b ? -1 : 1));
+    const lhs = names.map((n, k) => {
+      const c = e.coef.get(n), size = abs(c) === 1n ? '' : `${abs(c)}·`;
+      return (k === 0 ? (c < 0n ? '−' : '') : (c < 0n ? ' − ' : ' + ')) + size + n;
+    }).join('');
+    return `${lhs || '0'} = (${e.c[0]}, ${e.c[1]})`;
+  }
+  // Gauss–Jordan; the pivot is the alphabetically first name left, like Seq.tryHead on an F# Map.
+  function solve(instructions, target, keepSnapshots) {
+    const pivots = new Map();
+    const steps = [];
+    for (const instruction of instructions) {
+      let e = equationOf(instruction);
+      const ops = [];
+      for (const [name, pivot] of pivots) {
+        const r = eliminate(name, pivot, e);
+        if (r) { e = r.e; ops.push(r.op); }
+      }
+      let outcome, pivotName = null, touched = [];
+      if (!e.coef.size) outcome = e.c[0] || e.c[1] ? 'inconsistent' : 'redundant';
+      else {
+        pivotName = [...e.coef.keys()].sort()[0];
+        for (const [name, p] of pivots) {
+          const r = eliminate(pivotName, e, p);
+          if (r) { pivots.set(name, r.e); touched.push(name); }
+        }
+        pivots.set(pivotName, e);
+        outcome = 'pivot';
+      }
+      steps.push({
+        instruction, original: formatEquation(equationOf(instruction), instruction.name), ops, reduced: formatEquation(e, pivotName),
+        outcome, pivotName, touched,
+        snapshot: keepSnapshots ? new Map([...pivots].map(([n, p]) => [n, formatEquation(p, n)])) : null,
+        targetRow: pivots.has(target) ? formatEquation(pivots.get(target), target) : null,
+        pivotCount: pivots.size,
+      });
+      if (outcome === 'inconsistent') break;
+    }
+    const valueOf = name => {
+      const row = pivots.get(name);
+      if (!row || row.coef.size !== 1) return null;
+      const c = row.coef.get(name);
+      return row.c.map(v => v % c === 0n ? Number(v / c) : Number(v) / Number(c));
+    };
+    return { steps, pivots, valueOf };
+  }
+
+  // ---------- examples ----------
+  const EXAMPLE1 = { text: 'A is at 10606,13707\nB is +17,-161 from A\nC is -91,+60 from D\nE is at 10379,13888\nG is +0,-0 from H\nSHOVEL is between F and C\nF is at 9960,13817\nD is between E and B', target: 'SHOVEL' };
+  // X sits on a midpoint of two names nobody defines; each detour rule unlocks one link, the last link needs real algebra.
+  const EXAMPLE2 = { text: [
+    'A is at 0,0',
+    'B is at 8,4',
+    'C is at 20,12',
+    'X is between P and Q',
+    'N is +5,-3 from C',
+    'CD is between Q and P',
+    'M is +3,+1 from R',
+    'CD is +2,+2 from V',
+    'G is +0,-0 from H',
+    'T is +2,+2 from V',
+    'M is between R and B',
+    'T is between A and R',
+    'K is +4,+0 from N',
+    'E is between J and L',
+    'F is at 3,9',
+    'U is -1,+3 from Z',
+    'F is between L and J',
+    'Y is -1,+3 from Z',
+    'Y is at 14,2'].join('\n'), target: 'X' };
+
+  // ---------- drawing ----------
+  const NS = 'http://www.w3.org/2000/svg';
+  const svgEl = (name, attrs = {}) => {
+    const el = document.createElementNS(NS, name);
+    Object.entries(attrs).forEach(([k, v]) => el.setAttribute(k, v));
+    return el;
+  };
+  const MAX_DRAWN = 60;
+
+  // The target's neighbourhood: everything connected to it through any instruction.
+  function componentOf(instructions, target) {
+    const touching = new Map();
+    instructions.forEach(i => namesOf(i).forEach(n => { if (!touching.has(n)) touching.set(n, []); touching.get(n).push(i); }));
+    const seen = new Set(), todo = [target];
+    while (todo.length) {
+      const n = todo.pop();
+      if (seen.has(n)) continue;
+      seen.add(n);
+      (touching.get(n) ?? []).forEach(i => namesOf(i).forEach(m => todo.push(m)));
+    }
+    return seen;
+  }
+
+  // Deterministic force layout (circle start, spring edges, repulsion), fitted into the view.
+  function forceLayout(names, links, width, height) {
+    const pos = new Map(names.map((n, k) => {
+      const a = 2 * Math.PI * k / names.length;
+      return [n, [Math.cos(a) * 100, Math.sin(a) * 100]];
+    }));
+    const ideal = 60;
+    for (let it = 0; it < 400; it++) {
+      const force = new Map(names.map(n => [n, [0, 0]]));
+      const temp = 8 * (1 - it / 400) + .2;
+      for (let i = 0; i < names.length; i++) for (let j = i + 1; j < names.length; j++) {
+        const [p, q] = [pos.get(names[i]), pos.get(names[j])];
+        let dx = p[0] - q[0], dy = p[1] - q[1];
+        const d2 = Math.max(dx * dx + dy * dy, 1), f = ideal * ideal / d2;
+        force.get(names[i])[0] += dx * f; force.get(names[i])[1] += dy * f;
+        force.get(names[j])[0] -= dx * f; force.get(names[j])[1] -= dy * f;
+      }
+      links.forEach(([a, b]) => {
+        const [p, q] = [pos.get(a), pos.get(b)];
+        const dx = q[0] - p[0], dy = q[1] - p[1], d = Math.hypot(dx, dy) || 1, f = (d - ideal) / d * .5;
+        force.get(a)[0] += dx * f; force.get(a)[1] += dy * f;
+        force.get(b)[0] -= dx * f; force.get(b)[1] -= dy * f;
+      });
+      names.forEach(n => {
+        const [fx, fy] = force.get(n), l = Math.hypot(fx, fy) || 1, step = Math.min(l, temp);
+        pos.get(n)[0] += fx / l * step; pos.get(n)[1] += fy / l * step;
+      });
+    }
+    return fitInto([...pos.values()], [24, 24, width - 48, height - 48], pos);
+  }
+  function fitInto(points, [left, top, width, height], pos) {
+    const xs = points.map(p => p[0]), ys = points.map(p => p[1]);
+    const minX = Math.min(...xs), minY = Math.min(...ys);
+    const spanX = Math.max(...xs) - minX || 1, spanY = Math.max(...ys) - minY || 1;
+    const s = Math.min(width / spanX, height / spanY);
+    const ox = left + (width - spanX * s) / 2, oy = top + (height - spanY * s) / 2;
+    const map = ([x, y]) => [ox + (x - minX) * s, oy + (y - minY) * s];
+    return pos ? new Map([...pos].map(([n, p]) => [n, map(p)])) : map;
+  }
+
+  // The instruction graph: offset = arrow from → name, between = dashed lines from both ends.
+  function graphView(svg, instructions, target) {
+    svg.innerHTML = '';
+    const names = [...componentOf(instructions, target)];
+    if (names.length > MAX_DRAWN) {
+      const t = svgEl('text', { x: 200, y: 160, class: 'lbl', 'text-anchor': 'middle' });
+      t.textContent = `${target} is connected to ${names.length} names: too many to draw.`;
+      svg.appendChild(t);
+      return { show() {} };
+    }
+    const inGraph = new Set(names);
+    const relevant = instructions.filter(i => inGraph.has(i.name));
+    const links = relevant.flatMap(i => depsOf(i).map(d => [d, i.name, i.kind]));
+    const pos = forceLayout(names, links, 400, 320);
+    const defs = svgEl('defs');
+    defs.innerHTML = `<marker id="arrow-${svg.id}" viewBox="0 0 10 10" refX="22" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#5dade2"/></marker>`;
+    svg.appendChild(defs);
+    const edgeLayer = svg.appendChild(svgEl('g')), extraLayer = svg.appendChild(svgEl('g'));
+    const edges = links.map(([from, to, kind]) => {
+      const [x1, y1] = pos.get(from), [x2, y2] = pos.get(to);
+      const attrs = { x1, y1, x2, y2, class: `edge ${kind}` };
+      if (kind === 'offset') attrs['marker-end'] = `url(#arrow-${svg.id})`;
+      return { from, to, el: edgeLayer.appendChild(svgEl('line', attrs)) };
+    });
+    const defined = new Set(instructions.map(i => i.name));
+    const nodes = new Map(names.map(n => {
+      const [x, y] = pos.get(n);
+      const g = svgEl('g', { transform: `translate(${x},${y})` });
+      g.append(svgEl('circle', { r: 13 }), svgEl('text'));
+      g.lastChild.textContent = n.length > 4 ? n.slice(0, 4) + '…' : n;
+      g.appendChild(svgEl('title')).textContent = n;
+      svg.appendChild(g);
+      return [n, g];
+    }));
+    return {
+      show({ known = new Set(), current = null, equalities = [] }) {
+        nodes.forEach((g, n) => g.setAttribute('class', ['node',
+          known.has(n) && 'known', n === current && 'current', !defined.has(n) && 'undefined', n === target && 'target'].filter(Boolean).join(' ')));
+        edges.forEach(({ from, to, el }) => el.classList.toggle('faded', !!current && from !== current && to !== current));
+        extraLayer.innerHTML = '';
+        equalities.filter(([a, b]) => pos.has(a) && pos.has(b)).forEach(([a, b]) => {
+          const [x1, y1] = pos.get(a), [x2, y2] = pos.get(b);
+          extraLayer.appendChild(svgEl('line', { x1, y1, x2, y2, class: 'edge equal' }));
+        });
+      },
+    };
+  }
+
+  // Resolved points on the plane, with the construction lines of every instruction whose names are all known.
+  function plot(svg, instructions, known, target, current) {
+    svg.innerHTML = '';
+    const points = [...known].filter(([, p]) => p.every(Number.isFinite));
+    if (!points.length) {
+      const t = svgEl('text', { x: 200, y: 160, class: 'lbl', 'text-anchor': 'middle' });
+      t.textContent = 'nothing placed yet';
+      svg.appendChild(t);
+      return;
+    }
+    const map = fitInto(points.map(([, p]) => p), [30, 24, 340, 272]);
+    const at = n => map(known.get(n));
+    instructions.filter(i => namesOf(i).every(n => known.has(n)) && i.kind !== 'at').forEach(i => {
+      if (i.kind === 'offset') {
+        const [x1, y1] = at(i.from), [x2, y2] = at(i.name);
+        svg.appendChild(svgEl('line', { x1, y1, x2, y2, class: 'construct offset' }));
+      } else {
+        const [x1, y1] = at(i.a), [x2, y2] = at(i.b);
+        svg.appendChild(svgEl('line', { x1, y1, x2, y2, class: 'construct between' }));
+      }
+    });
+    const labels = points.length <= 40;
+    points.forEach(([n, p]) => {
+      const [x, y] = map(p);
+      const cls = n === target ? 'pt target' : 'pt';
+      svg.appendChild(svgEl('circle', { cx: x, cy: y, r: n === target ? 6 : n === current ? 5 : 3, class: cls, style: n === current ? 'fill:var(--accent)' : '' }));
+      if (labels || n === target) {
+        const t = svgEl('text', { x: x + 7, y: y - 6, class: 'lbl' });
+        t.textContent = n;
+        svg.appendChild(t);
+      }
+    });
+  }
+
+  // ---------- page ----------
+  if (typeof document !== 'undefined') {
+    const $ = id => document.getElementById(id);
+    let state;
+
+    function load({ text, target }) { $('input').value = text; $('target').value = target; apply(); }
+
+    function apply() {
+      $('inputError').textContent = '';
+      let instructions;
+      try { instructions = parse($('input').value); }
+      catch (e) { $('inputError').textContent = `Could not parse: "${e.message}"`; return; }
+      const target = $('target').value.trim();
+      if (!instructions.some(i => namesOf(i).includes(target))) { $('inputError').textContent = `No line mentions ${target}.`; return; }
+
+      const p1 = part1Trace(instructions, target);
+      const allNames = new Set(instructions.flatMap(namesOf));
+      const small = instructions.length <= 80;
+      const solved = solve(instructions, target, small);
+      const solverKnown = new Map([...allNames].map(n => [n, solved.valueOf(n)]).filter(([, p]) => p));
+      const mid = unify(instructions, ['between']), both = unify(instructions, ['between', 'offset']);
+      const lastP1 = p1.at(-1);
+      const attempts = [
+        { name: '1. backwards from the target (part 1)', known: lastP1.memo, equalities: [],
+          real: '<code>X is between PCH and FTH</code>, and no line defines PCH: stuck on the first push.',
+          text: lastP1.status === 'ok' ? `Works: ${target} only depends on names that are defined.` : lastP1.text },
+        { name: '2. solve for any missing name', known: propagate(instructions), equalities: [],
+          real: '331 of 904 names placed, X not among them.',
+          text: 'Each instruction is used in whichever direction helps: <code>Y = X + d</code> also gives <code>X = Y − d</code>, and a known midpoint plus one end gives the other end. Repeat until nothing changes.' },
+        { name: '3. + same midpoint ⇒ same point', ...mid, known: propagate(mid.rewritten),
+          real: '354 of 904 names: <code>X = CD</code> (both between FTH and PCH), but CD itself is still unknown.',
+          text: 'Two names between the same pair of ends are the same point, even if the ends can never be placed. They are rewritten as a <code>+0,+0</code> offset.' },
+        { name: '4. + same offset ⇒ same point', ...both, known: propagate(both.rewritten),
+          real: 'still 354: <code>CD = TGKW</code> (both <code>+80,+71 from PVDV</code>), TGKW is unknown too… and then <code>KRGD</code> shows up, defined from two different bases. Every rule exposes the next pattern.',
+          text: 'The same trick for offsets. But this is a growing zoo of special cases, and every rewrite can create new identical definitions.' },
+        { name: '5. linear solver', known: solverKnown, equalities: [],
+          real: 'X is determined. ✅',
+          text: 'Every line is an equation; Gauss–Jordan elimination finds everything the equations pin down, whatever pattern it hides in.' },
+      ].map(a => ({ ...a, solvedTarget: a.known.has(target) }));
+
+      state = { instructions, target, p1, p1At: 0, attempts, attempt: 0, solved, lsAt: 0, small, total: allNames.size };
+      state.p1Graph = graphView($('p1Graph'), instructions, target);
+      state.p2Graph = graphView($('p2Graph'), instructions, target);
+      $('p1Slider').max = p1.length - 1;
+      $('lsSlider').max = solved.steps.length - 1;
+      renderAttempts();
+      renderP1();
+      renderAttempt();
+      renderSolver();
+    }
+
+    function renderP1() {
+      const { p1, instructions, target } = state;
+      const k = state.p1At = Math.max(0, Math.min(state.p1At, p1.length - 1));
+      const step = p1[k];
+      $('p1Step').textContent = `step ${k + 1} / ${p1.length}`;
+      $('p1Slider').value = k;
+      $('p1Prev').disabled = k === 0;
+      $('p1Next').disabled = k === p1.length - 1;
+      $('p1Stack').innerHTML = step.stack.length ? step.stack.map(n => `<span class="item">${n}</span>`).join('') : '<span class="dim">empty</span>';
+      state.p1Graph.show({ known: new Set(step.memo.keys()), current: step.current });
+      plot($('p1Plot'), instructions, step.memo, target, step.current);
+      $('p1Caption').innerHTML = `<span class="${step.status ?? ''}">${step.text}</span>`;
+    }
+
+    function renderAttempts() {
+      const { attempts, total, target } = state;
+      $('attempts').innerHTML = attempts.map((a, k) => `
+        <tr data-k="${k}"><td>${a.name}</td>
+        <td style="width:30%"><div class="bar"><div style="width:${100 * a.known.size / total}%"></div></div></td>
+        <td style="white-space:nowrap">${a.known.size}/${total}</td>
+        <td class="${a.solvedTarget ? 'ok' : 'bad'}" style="white-space:nowrap">${target} ${a.solvedTarget ? '✓' : '✗'}</td></tr>`).join('');
+      $('attempts').querySelectorAll('tr').forEach(tr => tr.onclick = () => { state.attempt = +tr.dataset.k; renderAttempt(); });
+    }
+
+    function renderAttempt() {
+      const { attempts, attempt, instructions, target } = state;
+      const a = attempts[attempt];
+      $('attempts').querySelectorAll('tr').forEach(tr => tr.classList.toggle('sel', +tr.dataset.k === attempt));
+      state.p2Graph.show({ known: new Set(a.known.keys()), equalities: a.equalities });
+      plot($('p2Plot'), instructions, a.known, target);
+      const found = a.equalities.length ? `<br>Equal: ${a.equalities.map(([x, y, key]) => `<span class="hl">${x} = ${y}</span> (${key})`).join(', ')}.` : '';
+      const result = a.solvedTarget ? `<span class="ok">${target} = ${fmt(a.known.get(target))} ✅</span>` : `<span class="bad">${target} unknown ❌</span>`;
+      $('p2Caption').innerHTML = `${a.text}${found}<br>Here: ${result}. <span class="dim">On the real input: ${a.real}</span>`;
+    }
+
+    function renderSolver() {
+      const { solved, target, small } = state;
+      const steps = solved.steps;
+      const k = state.lsAt = Math.max(0, Math.min(state.lsAt, steps.length - 1));
+      const s = steps[k];
+      $('lsStep').textContent = `equation ${k + 1} / ${steps.length}`;
+      $('lsSlider').value = k;
+      $('lsPrev').disabled = k === 0;
+      $('lsNext').disabled = k === steps.length - 1;
+      const outcome =
+        s.outcome === 'pivot' ? `New pivot row for <span class="hl">${s.pivotName}</span>` +
+          (s.touched.length ? `; ${s.pivotName} is eliminated from ${s.touched.length} existing row${s.touched.length > 1 ? 's' : ''} (blue) so every row keeps exactly one pivot.` : '.') :
+        s.outcome === 'redundant' ? '<span class="dim">Everything cancelled to 0 = (0, 0): this line adds no new information.</span>' :
+        '<span class="bad">Everything cancelled, but the constant isn\'t 0: the lines contradict each other.</span>';
+      $('lsDetail').innerHTML = `
+        <div>"${s.instruction.line}"</div>
+        <div class="eq">  as equation:      ${s.original}</div>
+        ${s.ops.length ? `<div>eliminate known pivots (scale + add, then normalize):</div><ul class="ops">${s.ops.map(o => `<li>${o}</li>`).join('')}</ul>` : ''}
+        <div class="eq">  reduced:          ${s.reduced}</div>
+        <p>${outcome}</p>`;
+      if (small) {
+        $('lsPivots').innerHTML = `<table class="pivots">${[...s.snapshot].sort(([a], [b]) => (b === target) - (a === target) || (a < b ? -1 : 1)).map(([n, row]) =>
+          `<tr class="${[n === s.pivotName && 'new', s.touched.includes(n) && 'touched', n === target && 'target'].filter(Boolean).join(' ')}"><td>${n}</td><td>${row}</td></tr>`).join('')}</table>`;
+      } else {
+        $('lsPivots').innerHTML = `<div class="dim">${s.pivotCount} pivot rows: too many to list. ${target}'s row:</div><div class="eq">${s.targetRow ?? '(none yet)'}</div>`;
+      }
+      const last = k === steps.length - 1;
+      const v = $('lsVerdict');
+      if (!last) { v.className = 'verdict dim'; v.textContent = `${target}'s row: ${s.targetRow ?? 'none yet'}`; return; }
+      const value = solved.valueOf(target);
+      v.className = 'verdict ' + (value ? 'ok' : 'bad');
+      v.textContent = value ? `✅ ${target}'s row mentions no other name: ${target} = ${fmt(value)}.`
+        : s.targetRow ? `❌ ${target}'s row still mentions other (free) names: ${s.targetRow}. ${target} is not determined.`
+        : `❌ ${target} never became a pivot: it's free, so not determined.`;
+    }
+
+    $('p1Prev').onclick = () => { state.p1At--; renderP1(); };
+    $('p1Next').onclick = () => { state.p1At++; renderP1(); };
+    $('p1Slider').oninput = e => { state.p1At = +e.target.value; renderP1(); };
+    $('lsPrev').onclick = () => { state.lsAt--; renderSolver(); };
+    $('lsNext').onclick = () => { state.lsAt++; renderSolver(); };
+    $('lsSlider').oninput = e => { state.lsAt = +e.target.value; renderSolver(); };
+    $('apply').onclick = apply;
+    $('ex1').onclick = () => load(EXAMPLE1);
+    $('ex2').onclick = () => load(EXAMPLE2);
+    load(EXAMPLE2);
+  }
+</script>
+</body>
+</html>

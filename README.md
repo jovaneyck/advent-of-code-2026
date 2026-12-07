@@ -39,3 +39,9 @@ F# solutions to the [advent of code 2026](https://adventofcode.com/2026)🎄 puz
 [![Day 6](day-06/visual.png)](day-06/)
 
 [▶ Interactive explainer](https://jovaneyck.github.io/advent-of-code-2026/day-06/explainer.html)
+
+## --- Day 7 --- ⭐
+
+[![Day 7](day-07/visual.png)](day-07/)
+
+[▶ Interactive explainer](https://jovaneyck.github.io/advent-of-code-2026/day-07/explainer.html)
