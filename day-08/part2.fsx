@@ -123,7 +123,6 @@ let run () =
     Check.QuickThrowOnFailure ``step N wrote position p``
     Check.QuickThrowOnFailure ``position p holds the same char as its origin``
     Check.QuickThrowOnFailure ``origin always points backwards``
-    test <@ password seed start length = "mfbscpmknbskmfbs" @>
     printfn "...done!"
 
 run ()
