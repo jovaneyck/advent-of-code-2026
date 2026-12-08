@@ -1,0 +1,522 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Day 8 – Word Pass: explainer</title>
+<style>
+  :root { --bg:#0f0f23; --fg:#cccccc; --dim:#666; --ok:#00cc00; --bad:#ff4444; --accent:#ffff66; --mid:#c39bd3; --off:#5dade2; }
+  body { background:var(--bg); color:var(--fg); font-family: "Source Code Pro", Consolas, monospace; max-width: 860px; margin: 2rem auto; padding: 0 1rem; line-height:1.5; }
+  h1, h2, h3 { color: var(--ok); font-weight: normal; }
+  h1 { text-shadow: 0 0 5px var(--ok); }
+  code { color: var(--accent); }
+  pre { background:#10101a; border:1px solid #222; padding:.5rem .8rem; overflow-x:auto; font-size:.85rem; }
+  pre code { color: var(--fg); }
+  .controls { display:flex; gap:1rem; align-items:center; flex-wrap:wrap; margin: 1rem 0; }
+  input[type=text], select { background:#10101a; color:var(--fg); border:1px solid #333; padding:.3rem .5rem; font: inherit; }
+  input[type=text] { width: 12rem; }
+  input.short { width: 4rem; }
+  input[type=range] { flex:1; min-width: 160px; accent-color: var(--ok); }
+  button { background:#10101a; color:var(--ok); border:1px solid #333; font: inherit; padding:.2rem .7rem; cursor:pointer; }
+  button:hover { border-color: var(--ok); }
+  button:disabled { color: var(--dim); cursor: default; border-color:#222; }
+  button.sel { border-color: var(--accent); color: var(--accent); }
+  ol li { margin-bottom: .4rem; }
+  details { border:1px solid #333; padding:.5rem 1rem; margin: 1rem 0; }
+  summary { cursor:pointer; color: var(--ok); }
+  details ul li { margin-bottom: .4rem; }
+  .error { color: var(--bad); }
+  .caption { min-height: 3em; }
+  .verdict { font-size: 1.1rem; }
+  .ok { color: var(--ok); } .bad { color: var(--bad); } .dim { color: var(--dim); } .hl { color: var(--accent); }
+
+  .letters { display:flex; flex-wrap:wrap; gap:2px; background:#10101a; border:1px solid #222; padding:.4rem; }
+  .letters span { width:1.15em; text-align:center; cursor:pointer; border-bottom:3px solid transparent; position:relative; }
+  .letters .seed { color: var(--ok); }
+  .letters .odd { background:#1b1b30; }
+  .letters .even { background:#232340; }
+  .letters .src { color:#111; background: var(--accent); }
+  .letters .new { color:#111; background: var(--off); }
+  .letters .pw { border-bottom-color: var(--bad); }
+  .letters .chain { color:#111; background: var(--mid); }
+  .letters .chain.first { outline: 2px solid #fff; }
+  .legend span { display:inline-block; width:.8rem; height:.8rem; vertical-align:middle; margin: 0 .3rem 0 .8rem; }
+
+  .pwchars { display:flex; gap:.3rem; flex-wrap:wrap; }
+  .pwchars button { min-width: 2.2rem; }
+  .hops { width:100%; border-collapse: collapse; font-size:.9rem; }
+  .hops th { color: var(--dim); font-weight: normal; text-align:left; border-bottom:1px solid #333; padding:.2rem .4rem; }
+  .hops td { padding:.2rem .4rem; border-bottom:1px solid #1d1d2d; white-space:nowrap; }
+  .hops td.num { text-align:right; }
+  .bar { height: .7rem; background:#222; min-width: 140px; }
+  .bar div { height:100%; background: var(--mid); transition: width .4s; }
+
+  .props { width:100%; border-collapse: collapse; font-size:.9rem; }
+  .props th { color: var(--dim); font-weight: normal; text-align:left; border-bottom:1px solid #333; padding:.3rem .4rem; vertical-align:bottom; }
+  .props td { padding:.4rem; border-bottom:1px solid #1d1d2d; vertical-align:top; }
+  .props td:nth-child(2) { color: var(--accent); white-space: nowrap; }
+  .lab { display:grid; grid-template-columns: repeat(3, 1fr); gap:.6rem; }
+  @media (max-width: 700px) { .lab { grid-template-columns: 1fr; } }
+  .lab label { display:block; font-size:.85rem; }
+  .lab select { width:100%; margin-top:.2rem; }
+  .results { width:100%; border-collapse: collapse; font-size:.85rem; margin-top:.6rem; }
+  .results td { padding:.3rem .4rem; border-bottom:1px solid #1d1d2d; vertical-align:top; }
+  .results td:first-child { white-space:nowrap; width: 18rem; }
+  .results .out { white-space: pre-wrap; }
+  .cards { display:grid; grid-template-columns: repeat(3, 1fr); gap:.6rem; }
+  @media (max-width: 700px) { .cards { grid-template-columns: 1fr; } }
+  .cards .card { border:1px solid #333; padding:.5rem; font-size:.85rem; }
+  .cards .card b { color: var(--ok); font-weight: normal; }
+</style>
+</head>
+<body>
+<h1>--- Day 8: Word Pass ---</h1>
+
+<h2>The idea</h2>
+<ol>
+  <li><strong>Part 1</strong>: just run the algorithm. Step <code>N</code> takes the <code>N</code> letters that start at the <code>N</code>th letter and appends them reversed. <code>step</code> does that, and <code>solve</code> keeps stepping until the string is long enough to read the password.</li>
+  <li><strong>Part 2</strong> adds <code>100000000000000</code> to the start. The string would need about 10¹⁴ letters, roughly 100 TB.</li>
+  <li><strong>The trick</strong>: every letter after the seed is a copy of an earlier letter. So never build the string. For each password letter, ask <em>"where was this copied from?"</em> and repeat until you land in the seed.</li>
+  <li>Answering that takes three small functions:
+    <ul>
+      <li><code>lengthAfter L n = L + n(n+1)/2</code>: the string length after <code>n</code> steps, for a seed of length <code>L</code>.</li>
+      <li><code>stepOf L p</code>: which step wrote position <code>p</code>. It counts up from 0 to the first step whose end lies past <code>p</code>. A result of 0 means <code>p</code> is in the seed.</li>
+      <li><code>origin L p</code>: step <code>n</code>'s block starts at <code>lengthAfter L (n−1)</code>, so <code>p</code> sits at offset <code>k</code> inside it. The block is a reversed copy of indices <code>n−1 … 2n−2</code>, so offset <code>k</code> came from <code>2n−2−k</code>.</li>
+    </ul>
+  </li>
+  <li><code>password</code> keeps applying <code>origin</code> until the position falls inside the seed, then reads the letter there. Each hop shrinks <code>p</code> from about <code>n²/2</code> to below <code>2n</code>, so even 10¹⁴ takes only a handful of hops.</li>
+</ol>
+
+<details>
+  <summary>Learn more: the math behind it</summary>
+  <ul>
+    <li><strong>Triangular numbers</strong>: the blocks have sizes 1, 2, …, n, and their sum is <code>n(n+1)/2</code> (Gauss's school trick). My first guess was <code>L + n</code>, one letter per step. The first property below disproved it on its first test.</li>
+    <li><strong>Why seeds need at least 2 letters</strong>: step <code>n</code> reads up to index <code>2n−2</code>, so the string needs at least <code>2n−1</code> letters by then. <code>L + (n−1)n/2 ≥ 2n−1</code> holds for every <code>n</code> as soon as <code>L ≥ 2</code>, and it is tight at <code>n = 2</code> and <code>n = 3</code>. With a 1-letter seed, step 2 already reads past the end.</li>
+    <li><strong>Why there are so few hops</strong>: a position <code>p ≈ n²/2</code> maps to an origin below <code>2n ≈ 2√(2p)</code>, so every hop roughly takes a square root. Starting from 10¹⁴ that goes ~10⁷, ~10⁴, ~10², … and reaches the seed within a few hops. <code>charAt</code> is tail recursive, and the fourth property below (<code>origin</code> points backwards) is exactly what guarantees it terminates.</li>
+    <li><strong>Cost</strong>: <code>stepOf</code> counts linearly up to <code>n ≈ √(2p) ≈ 1.4·10⁷</code> on the first hop, and the later hops are tiny. That's around 10⁸ loop iterations for the whole password, well under a second. Binary search or the quadratic formula would be faster, but they aren't needed, and the formula needs care with floating point near 10¹⁴.</li>
+    <li><strong><code>int64</code> is still needed</strong>: <code>p</code> itself is far beyond int32 (2.1·10⁹), and so is <code>n(n+1) ≈ 2·10¹⁴</code>.</li>
+  </ul>
+</details>
+
+<h2>Try it</h2>
+<div class="controls">
+  Examples:
+  <button id="ex1">part 1 example (start 60)</button>
+  <button id="ex2">part 2 example (start 100000000000060)</button>
+</div>
+<div class="controls">
+  <label>seed <input id="seed" type="text"></label>
+  <label>password start <input id="start" type="text"></label>
+  <label>length <input id="length" type="text" class="short"></label>
+  <button id="apply">apply</button>
+</div>
+<div id="inputError" class="error"></div>
+<p id="size" class="dim"></p>
+
+<h3>Part 1: build the string</h3>
+<div class="controls">
+  <button id="bPrev">◀</button>
+  <span id="bStep"></span>
+  <button id="bNext">▶</button>
+  <input id="bSlider" type="range" min="0" value="0">
+</div>
+<div class="legend">
+  <span style="background:var(--accent)"></span>copied by this step (^)
+  <span style="background:var(--off)"></span>appended reversed (v)
+  <span style="background:var(--mid)"></span>copy chain of the clicked letter
+  <span style="border-bottom:3px solid var(--bad);height:.4rem"></span>password
+</div>
+<div id="letters" class="letters"></div>
+<p id="bCaption" class="caption"></p>
+<p id="chainCaption" class="caption dim">Click a letter to follow it back to the seed.</p>
+
+<h3>Part 2: follow each password letter back to the seed</h3>
+<div id="pwChars" class="pwchars"></div>
+<table id="hops" class="hops" style="margin-top:.6rem"></table>
+<p id="pwVerdict" class="verdict"></p>
+
+<h2>Property-based testing</h2>
+<p>I checked every assumption with an FsCheck property before writing the code it was about. To find the properties I used my <code>/pbt</code> heuristics: go through the eight patterns, then play the <strong>Enterprise Developer From Hell</strong> (EDFH). Imagine the laziest or most malicious implementation that would still pass, and add properties until no such implementation survives.</p>
+<p>It paid off right away. My first assumption, <code>lengthAfter L n = L + n</code>, failed on the first test: <code>seed=sk n=23 actual=278 expected=25</code>.</p>
+
+<table class="props">
+  <tr><th>#</th><th>Pattern</th><th>Property (plain language)</th><th>EDFH cheat it blocks / remaining weakness</th></tr>
+  <tr><td>1</td><td>The test oracle</td>
+    <td><code>length after N steps</code>: fold part 1's brute-force <code>step</code> n times, then compare the string's length with <code>lengthAfter</code>.</td>
+    <td>Any wrong closed form. <code>step</code> shares no code with the formula, so they can't share a bug.</td></tr>
+  <tr><td>2</td><td>Hard to prove, easy to verify</td>
+    <td><code>step N wrote position p</code>: for <code>n = stepOf L p</code>, check <code>lengthAfter (n−1) ≤ p &lt; lengthAfter n</code>.</td>
+    <td>None: the lengths only grow, so exactly one <code>n</code> fits, and this is a complete specification. It does trust <code>lengthAfter</code>, which property 1 covers.</td></tr>
+  <tr><td>3</td><td>The test oracle</td>
+    <td><code>position p holds the same char as its origin</code>: build the real string with <code>step</code>, then check <code>s[p] = s[origin p]</code> for every <code>p</code> past the seed.</td>
+    <td>Wrong indices that happen to hit an equal letter. With seed <code>"aa"</code> almost anything passes, so the seeds use <em>distinct</em> letters.</td></tr>
+  <tr><td>4</td><td>Some things never change (invariant)</td>
+    <td><code>origin always points backwards</code>: <code>0 ≤ origin p &lt; p</code>.</td>
+    <td>An <code>origin</code> that loops forever or points past the end. This is <code>charAt</code>'s termination argument, and it's checked up to ~10¹⁴, where building the string is impossible.</td></tr>
+</table>
+
+<details>
+  <summary>The F# properties</summary>
+<pre><code>let ``length after N steps`` =
+    let valid (seed : string, n) = seed.Length >= 2 &amp;&amp; n >= 0
+    Prop.forAll (Arb.fromGenShrink (Gen.zip seeds steps, shrinkPair valid)) (fun (seed, n) ->
+        let actual = ([ 1..n ] |> List.fold step seed).Length |> int64
+        let expected = lengthAfter seed.Length n
+        actual = expected
+        |@ $"seed={seed} n={n} actual={actual} expected={expected}")
+
+let ``step N wrote position p`` =
+    let valid (seedLength, p) = seedLength >= 2L &amp;&amp; p >= 0L
+    Prop.forAll (Arb.fromGenShrink (seedLengthsAndPositions, shrinkPair valid)) (fun (seedLength, p) ->
+        let n = stepOf seedLength p
+        ((n = 0L || lengthAfter seedLength (n - 1L) &lt;= p) &amp;&amp; p &lt; lengthAfter seedLength n)
+        |@ $"seedLength={seedLength} p={p} n={n}")
+
+let ``position p holds the same char as its origin`` =
+    let valid (seed : string, n) = seed.Length >= 2 &amp;&amp; Seq.length (Seq.distinct seed) = seed.Length &amp;&amp; n >= 0
+    Prop.forAll (Arb.fromGenShrink (Gen.zip distinctSeeds steps, shrinkPair valid)) (fun (seed, n) ->
+        let s = [ 1..n ] |> List.fold step seed
+        let wrong =
+            [ seed.Length .. s.Length - 1 ]
+            |> List.filter (fun p -> s[p] &lt;> s[int (origin seed.Length p)])
+        List.isEmpty wrong
+        |@ $"seed={seed} n={n} wrong positions={wrong}")
+
+let ``origin always points backwards`` =
+    let valid (seedLength, p) = seedLength >= 2L &amp;&amp; p >= 0L
+    Prop.forAll (Arb.fromGenShrink (seedLengthsAndPositions, shrinkPair valid)) (fun (seedLength, p) ->
+        let o = if p &lt; seedLength then 0L else origin seedLength p
+        (p &lt; seedLength || (0L &lt;= o &amp;&amp; o &lt; p))
+        |@ $"seedLength={seedLength} p={p} origin={o}")</code></pre>
+</details>
+
+<h3>Generators: think in equivalence classes</h3>
+<div class="cards">
+  <div class="card"><b>positions</b><br>one of three classes: right around the end of the seed (<code>L−2 … L+1</code>), small (<code>0–100</code>), and huge (<code>~10¹⁴</code>, so overflow shows up). Without the first class, a <code>stepOf</code> that starts counting at 1 survived 22 tests.</div>
+  <div class="card"><b>distinctSeeds</b><br>2–26 different letters, so a wrong index can't find an equal letter by accident.</div>
+  <div class="card"><b>shrinkPair</b><br><code>Arb.fromGen</code> can't shrink. <code>Arb.fromGenShrink</code> with <code>shrinkPair</code> shrinks one half of the pair at a time and drops invalid candidates, so failures come out as e.g. <code>(2L, 0L)</code> instead of <code>(12L, 5L)</code>.</div>
+</div>
+
+<h3>Play the Enterprise Developer From Hell</h3>
+<p>Swap in a broken implementation and run all four properties: 100 random tests each, then greedy shrinking, like <code>Check.QuickThrowOnFailure</code>. The mutants include ones I actually ran against the F# script. The random generator here is not FsCheck's, so the counterexamples differ from the script's.</p>
+<div class="lab">
+  <label>lengthAfter<select id="mLa"></select></label>
+  <label>stepOf<select id="mSo"></select></label>
+  <label>origin<select id="mOr"></select></label>
+</div>
+<div class="controls">
+  <button id="runProps">run all properties</button>
+  <button id="allCorrect">reset to correct</button>
+  <span class="dim">random seed <span id="rngSeed"></span></span>
+</div>
+<table id="results" class="results"></table>
+
+<h3>Patterns I didn't use</h3>
+<ul>
+  <li><strong>Different paths, same destination</strong> and <strong>There and back again</strong>: <code>origin</code> has no inverse, because several positions can share the same origin.</li>
+  <li><strong>The more things change, the more they stay the same</strong>: nothing here gets applied twice to the same value, so idempotence doesn't come up.</li>
+  <li><strong>Solve a smaller problem first</strong>: this is how <code>charAt</code> works rather than a separate property. The letter at <code>p</code> is the letter at a smaller position. Property 4 is what makes that induction well-founded.</li>
+  <li><strong>Throw everything at it</strong>: these functions only ever receive values my own code computes, so garbage input wouldn't tell me anything useful.</li>
+</ul>
+
+<script>
+  // ---------- puzzle logic (mirrors part2.fsx) ----------
+  const lengthAfter = (L, n) => L + n * (n + 1) / 2;
+  const CAP = 15_000_000; // the correct stepOf needs ~14.2 million for 10¹⁴
+  const guard = n => { if (n > CAP) throw new Error('stepOf still counting after 15 million steps'); };
+  function makeStepOf(la, { le = false, from = 0, plus = 0 } = {}) {
+    return (L, p) => {
+      let n = from;
+      while (!(le ? p <= la(L, n) : p < la(L, n))) { n++; guard(n); }
+      return n + plus;
+    };
+  }
+  const makeOrigin = (la, so, f) => (L, p) => { const n = so(L, p), k = p - la(L, n - 1); return f(n, k); };
+  const reversed = (n, k) => 2 * n - 2 - k;
+
+  const stepOf = makeStepOf(lengthAfter);
+  const origin = makeOrigin(lengthAfter, stepOf, reversed);
+
+  // every hop from p back into the seed
+  function trace(L, p) {
+    const hops = [];
+    while (p >= L) {
+      const n = stepOf(L, p), start = lengthAfter(L, n - 1), k = p - start, o = 2 * n - 2 - k;
+      hops.push({ p, n, start, k, o });
+      p = o;
+    }
+    return { hops, seedIndex: p };
+  }
+
+  // part 1's brute force step: append the N letters from index N-1, reversed
+  const step = (s, N) => s + [...s.substr(N - 1, N)].reverse().join('');
+  const build = (seed, n) => { let s = seed; for (let i = 1; i <= n; i++) s = step(s, i); return s; };
+
+  // ---------- formatting ----------
+  const num = x => x.toLocaleString('en-US');
+  function bytes(x) {
+    const units = ['B', 'KB', 'MB', 'GB', 'TB', 'PB'];
+    let u = 0; while (x >= 1000 && u < units.length - 1) { x /= 1000; u++; }
+    return `${x < 10 ? x.toFixed(1) : Math.round(x)} ${units[u]}`;
+  }
+
+  // ---------- property runner ----------
+  function mulberry32(a) {
+    return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+  }
+  const rngOf = s => { const r = mulberry32(s); return { int: (a, b) => a + Math.floor(r() * (b - a + 1)) }; };
+  const LETTERS = 'abcdefghijklmnopqrstuvwxyz';
+
+  // generators, like part2.fsx
+  const genSeed = r => Array.from({ length: r.int(2, 12) }, () => LETTERS[r.int(0, 25)]).join('');
+  const genSteps = r => r.int(0, 30);
+  const genDistinctSeed = r => [...LETTERS].map(c => [r.int(0, 1000), c]).sort((a, b) => a[0] - b[0]).slice(0, r.int(2, 26)).map(x => x[1]).join('');
+  function genLengthAndPosition(r) {
+    const L = r.int(2, 20);
+    const k = r.int(0, 2);
+    const p = k === 0 ? L + r.int(-2, 1) : k === 1 ? r.int(0, 100) : r.int(0, 1_000_000) * 100_000_000 + r.int(0, 99_999_999);
+    return [L, p];
+  }
+
+  // shrinkers: integers towards their minimum, strings by dropping or simplifying a letter
+  function shrinkInt(x, lo) {
+    if (x <= lo) return [];
+    const out = [lo];
+    for (let d = Math.floor((x - lo) / 2); d > 0; d = Math.floor(d / 2)) out.push(x - d);
+    return [...new Set(out)].filter(v => v < x);
+  }
+  const shrinkString = s => [
+    ...[...s].map((_, i) => s.slice(0, i) + s.slice(i + 1)),
+    ...[...s].map((c, i) => c === 'a' ? null : s.slice(0, i) + 'a' + s.slice(i + 1)).filter(Boolean),
+  ];
+  const shrinkPair = (sa, sb) => ([a, b]) => [...sa(a).map(x => [x, b]), ...sb(b).map(y => [a, y])];
+  const distinct = s => new Set(s).size === s.length;
+
+  const PROPS = [
+    { name: 'length after N steps', pattern: 'The test oracle',
+      gen: r => [genSeed(r), genSteps(r)],
+      shrink: shrinkPair(shrinkString, n => shrinkInt(n, 0)),
+      valid: ([s, n]) => s.length >= 2 && n >= 0,
+      show: ([s, n]) => `("${s}", ${n})`,
+      check: (im, [seed, n]) => {
+        const actual = build(seed, n).length, expected = im.lengthAfter(seed.length, n);
+        return actual === expected ? null : `seed=${seed} n=${n} actual=${actual} expected=${expected}`;
+      } },
+    { name: 'step N wrote position p', pattern: 'Hard to prove, easy to verify',
+      gen: genLengthAndPosition,
+      shrink: shrinkPair(L => shrinkInt(L, 2), p => shrinkInt(p, 0)),
+      valid: ([L, p]) => L >= 2 && p >= 0,
+      show: ([L, p]) => `(${L}L, ${p}L)`,
+      check: (im, [L, p]) => {
+        const n = im.stepOf(L, p);
+        const ok = (n === 0 || im.lengthAfter(L, n - 1) <= p) && p < im.lengthAfter(L, n);
+        return ok ? null : `seedLength=${L} p=${p} n=${n}`;
+      } },
+    { name: 'position p holds the same char as its origin', pattern: 'The test oracle',
+      gen: r => [genDistinctSeed(r), genSteps(r)],
+      shrink: shrinkPair(shrinkString, n => shrinkInt(n, 0)),
+      valid: ([s, n]) => s.length >= 2 && distinct(s) && n >= 0,
+      show: ([s, n]) => `("${s}", ${n})`,
+      check: (im, [seed, n]) => {
+        const s = build(seed, n), wrong = [];
+        for (let p = seed.length; p < s.length; p++) if (s[p] !== s[im.origin(seed.length, p)]) wrong.push(p);
+        return wrong.length ? `seed=${seed} n=${n} wrong positions=[${wrong.slice(0, 8).join('; ')}${wrong.length > 8 ? '; ...' : ''}]` : null;
+      } },
+    { name: 'origin always points backwards', pattern: 'Some things never change',
+      gen: genLengthAndPosition,
+      shrink: shrinkPair(L => shrinkInt(L, 2), p => shrinkInt(p, 0)),
+      valid: ([L, p]) => L >= 2 && p >= 0,
+      show: ([L, p]) => `(${L}L, ${p}L)`,
+      check: (im, [L, p]) => {
+        const o = p < L ? 0 : im.origin(L, p);
+        return p < L || (0 <= o && o < p) ? null : `seedLength=${L} p=${p} origin=${o}`;
+      } },
+  ];
+
+  function evaluate(prop, im, input) {
+    try { return prop.check(im, input); } catch (e) { return `threw: ${e.message}`; }
+  }
+  function runProperty(prop, im, r) {
+    for (let t = 1; t <= 100; t++) {
+      const original = prop.gen(r);
+      const label = evaluate(prop, im, original);
+      if (!label) continue;
+      let current = original, currentLabel = label, shrinks = 0, budget = 3000;
+      const deadline = Date.now() + 1000; // stop shrinking after a second, like a timeout
+      outer: while (budget > 0 && Date.now() < deadline) {
+        for (const c of prop.shrink(current)) {
+          if (!prop.valid(c)) continue;
+          if (--budget < 0 || Date.now() > deadline) break outer;
+          const l = evaluate(prop, im, c);
+          if (l) { current = c; currentLabel = l; shrinks++; continue outer; }
+        }
+        break;
+      }
+      return { ok: false, tests: t, shrinks, label: currentLabel, original, shrunk: current };
+    }
+    return { ok: true };
+  }
+
+  // the implementations to choose from, correct one first
+  const MUTANTS = {
+    la: [
+      { name: 'L + n(n+1)/2', f: lengthAfter },
+      { name: 'L + n   (my first guess)', f: (L, n) => L + n },
+      { name: 'L + n²/2', f: (L, n) => L + Math.floor(n * n / 2) },
+    ],
+    so: [
+      { name: 'first n with p < lengthAfter n', opts: {} },
+      { name: 'uses <= instead of <', opts: { le: true } },
+      { name: 'starts counting at 1', opts: { from: 1 } },
+      { name: 'returns n + 1', opts: { plus: 1 } },
+    ],
+    or: [
+      { name: '2n − 2 − k', f: reversed },
+      { name: 'n − 1 + k   (forgot to reverse)', f: (n, k) => n - 1 + k },
+      { name: '2n − 1 − k   (off by one)', f: (n, k) => 2 * n - 1 - k },
+    ],
+  };
+  function implementation(la, so, or) {
+    const im = { lengthAfter: MUTANTS.la[la].f };
+    im.stepOf = makeStepOf(im.lengthAfter, MUTANTS.so[so].opts);
+    im.origin = makeOrigin(im.lengthAfter, im.stepOf, MUTANTS.or[or].f);
+    return im;
+  }
+
+  // ---------- page ----------
+  if (typeof document !== 'undefined') {
+    const $ = id => document.getElementById(id);
+    let state;
+
+    function load(seed, start, length) { $('seed').value = seed; $('start').value = start; $('length').value = length; apply(); }
+
+    function apply() {
+      $('inputError').textContent = '';
+      const seed = $('seed').value.trim(), start = Number($('start').value.trim()), length = Number($('length').value.trim());
+      if (!/^[a-z]{2,}$/.test(seed)) { $('inputError').textContent = 'The seed needs at least 2 lowercase letters.'; return; }
+      if (!Number.isInteger(start) || start < 1 || start > 1e15) { $('inputError').textContent = 'The start must be a whole number between 1 and 10¹⁵.'; return; }
+      if (!Number.isInteger(length) || length < 1 || length > 40) { $('inputError').textContent = 'The length must be between 1 and 40.'; return; }
+
+      const L = seed.length, last = start - 2 + length;
+      const needed = stepOf(L, last);
+      // the visual only builds small strings; past that, show the first steps
+      let maxSteps = needed;
+      if (lengthAfter(L, needed) > 700) { maxSteps = 0; while (lengthAfter(L, maxSteps + 1) <= 400) maxSteps++; }
+      const full = build(seed, maxSteps);
+      const pw = Array.from({ length }, (_, i) => start - 1 + i);
+      const traces = pw.map(p => trace(L, p));
+      state = { seed, L, start, length, needed, maxSteps, full, pw, traces, at: maxSteps, clicked: null, char: 0 };
+
+      const total = lengthAfter(L, needed);
+      $('size').innerHTML = `Password positions ${num(start)} … ${num(start - 1 + length)} are written during step ${num(needed)}. By then the string is ${num(total)} letters long` +
+        (total > 1e6 ? `, about <span class="bad">${bytes(total)}</span> as ASCII.` : '.');
+      $('bSlider').max = maxSteps;
+      renderBuild();
+      renderChars();
+      renderTrace();
+    }
+
+    function renderBuild() {
+      const { seed, L, full, maxSteps, needed, pw } = state;
+      const N = state.at = Math.max(0, Math.min(state.at, maxSteps));
+      const len = lengthAfter(L, N);
+      $('bStep').textContent = `step ${N} / ${maxSteps}${maxSteps < needed ? ` (of ${num(needed)})` : ''}`;
+      $('bSlider').value = N;
+      $('bPrev').disabled = N === 0;
+      $('bNext').disabled = N === maxSteps;
+
+      const chain = new Map();
+      if (state.clicked !== null && state.clicked < len) {
+        const t = trace(L, state.clicked);
+        [state.clicked, ...t.hops.map(h => h.o)].forEach((p, i) => chain.set(p, i));
+      }
+      const pwSet = new Set(pw);
+      const blockOf = p => p < L ? 0 : stepOf(L, p);
+      $('letters').innerHTML = [...full.slice(0, len)].map((c, p) => {
+        const b = blockOf(p);
+        const cls = [
+          b === 0 ? 'seed' : b % 2 ? 'odd' : 'even',
+          N > 0 && p >= N - 1 && p <= 2 * N - 2 && 'src',
+          N > 0 && b === N && 'new',
+          chain.has(p) && 'chain', chain.get(p) === 0 && 'first',
+          pwSet.has(p) && 'pw',
+        ].filter(Boolean).join(' ');
+        const title = b === 0 ? `index ${p}: seed letter` : `index ${p}: written by step ${b}, offset ${p - lengthAfter(L, b - 1)}, copied from index ${origin(L, p)}`;
+        return `<span class="${cls}" data-p="${p}" title="${title}">${c}</span>`;
+      }).join('');
+
+      $('bCaption').innerHTML = N === 0
+        ? `The seed: ${L} letters.`
+        : `Step ${N} copies the ${N} letter${N > 1 ? 's' : ''} at indices ${N - 1} … ${2 * N - 2} (the ${N}th letter onwards) and appends them reversed. Length: ${L} + ${N}·${N + 1}/2 = <span class="hl">${len}</span>.` +
+          (N === needed ? ` <span class="ok">Long enough: the password is ${pw.map(p => full[p]).join('')}.</span>` : '');
+      renderChain(len);
+    }
+
+    function renderChain(len) {
+      const p = state.clicked;
+      if (p === null || p >= len) { $('chainCaption').innerHTML = '<span class="dim">Click a letter to follow it back to the seed.</span>'; return; }
+      const t = trace(state.L, p);
+      $('chainCaption').innerHTML = t.hops.length
+        ? `index ${p} ← ${t.hops.map(h => `<span class="dim">step ${h.n}, offset ${h.k}:</span> index ${h.o}`).join(' ← ')} = seed letter <span class="hl">${state.seed[t.seedIndex]}</span>`
+        : `index ${p} is in the seed: <span class="hl">${state.seed[p]}</span>`;
+    }
+
+    function renderChars() {
+      const { pw, traces, seed } = state;
+      $('pwChars').innerHTML = pw.map((p, i) => `<button data-i="${i}" title="index ${num(p)}">${seed[traces[i].seedIndex]}</button>`).join('');
+      $('pwChars').querySelectorAll('button').forEach(b => b.onclick = () => { state.char = +b.dataset.i; renderTrace(); });
+    }
+
+    function renderTrace() {
+      const { pw, traces, seed, L, char } = state;
+      $('pwChars').querySelectorAll('button').forEach(b => b.classList.toggle('sel', +b.dataset.i === char));
+      const { hops, seedIndex } = traces[char];
+      const maxLog = Math.log10(pw[char] + 1) || 1;
+      const bar = p => `<div class="bar"><div style="width:${100 * Math.log10(p + 1) / maxLog}%"></div></div>`;
+      $('hops').innerHTML = `<tr><th>position p</th><th>step n</th><th>block starts at</th><th>offset k</th><th>origin 2n−2−k</th><th>p (log scale)</th></tr>` +
+        hops.map(h => `<tr><td class="num">${num(h.p)}</td><td class="num">${num(h.n)}</td><td class="num">${num(h.start)}</td><td class="num">${num(h.k)}</td><td class="num hl">${num(h.o)}</td><td>${bar(h.p)}</td></tr>`).join('') +
+        `<tr><td class="num">${num(seedIndex)}</td><td class="num dim">0</td><td colspan="3" class="dim">in the seed (p &lt; ${L})</td><td>${bar(seedIndex)}</td></tr>`;
+      const letters = traces.map(t => seed[t.seedIndex]).join('');
+      $('pwVerdict').innerHTML = `${hops.length} hop${hops.length === 1 ? '' : 's'}: <code>seed[${seedIndex}]</code> = <span class="hl">${seed[seedIndex]}</span>. ` +
+        `Password: <span class="ok">${letters.slice(0, char)}<span class="hl">${letters[char]}</span>${letters.slice(char + 1)}</span>`;
+    }
+
+    // EDFH lab
+    let rngSeed = 2026;
+    const fill = (id, list) => { $(id).innerHTML = list.map((m, i) => `<option value="${i}">${m.name}</option>`).join(''); };
+    fill('mLa', MUTANTS.la); fill('mSo', MUTANTS.so); fill('mOr', MUTANTS.or);
+    $('rngSeed').textContent = rngSeed;
+
+    async function runAll() {
+      const im = implementation(+$('mLa').value, +$('mSo').value, +$('mOr').value);
+      $('runProps').disabled = true;
+      const r = rngOf(rngSeed);
+      $('results').innerHTML = PROPS.map((p, i) => `<tr><td>${p.name}<br><span class="dim">${p.pattern}</span></td><td class="out" id="res${i}"><span class="dim">waiting…</span></td></tr>`).join('');
+      for (const [i, prop] of PROPS.entries()) {
+        $(`res${i}`).innerHTML = '<span class="dim">running…</span>';
+        await new Promise(res => setTimeout(res, 20));
+        const out = runProperty(prop, im, r);
+        $(`res${i}`).innerHTML = out.ok
+          ? '<span class="ok">Ok, passed 100 tests.</span>'
+          : `<span class="bad">Falsifiable, after ${out.tests} test${out.tests > 1 ? 's' : ''} (${out.shrinks} shrinks)</span>\nLabel of failing property: <span class="hl">${out.label}</span>\nOriginal: ${prop.show(out.original)}\nShrunk:   ${prop.show(out.shrunk)}`;
+      }
+      rngSeed = (rngSeed * 1103515245 + 12345) % 2147483648;
+      $('rngSeed').textContent = rngSeed;
+      $('runProps').disabled = false;
+    }
+
+    $('bPrev').onclick = () => { state.at--; renderBuild(); };
+    $('bNext').onclick = () => { state.at++; renderBuild(); };
+    $('bSlider').oninput = e => { state.at = +e.target.value; renderBuild(); };
+    $('letters').onclick = e => { const p = e.target.dataset.p; if (p === undefined) return; state.clicked = +p; renderBuild(); };
+    $('apply').onclick = apply;
+    $('ex1').onclick = () => load('abcde', 60, 8);
+    $('ex2').onclick = () => load('abcde', 100000000000060, 8);
+    $('runProps').onclick = runAll;
+    $('allCorrect').onclick = () => { ['mLa', 'mSo', 'mOr'].forEach(id => $(id).value = 0); };
+    load('abcde', 60, 8);
+  }
+
+  if (typeof module !== 'undefined') module.exports = { lengthAfter, stepOf, origin, trace, build, PROPS, runProperty, implementation, rngOf, MUTANTS };
+</script>
+</body>
+</html>
