@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Day 9 – Peaceful Parlor: explainer</title>
+<style>
+  :root { --bg:#0f0f23; --fg:#cccccc; --dim:#666; --ok:#00cc00; --bad:#ff4444; --accent:#ffff66; --mid:#c39bd3; --off:#5dade2; }
+  body { background:var(--bg); color:var(--fg); font-family: "Source Code Pro", Consolas, monospace; max-width: 860px; margin: 2rem auto; padding: 0 1rem; line-height:1.5; }
+  h1, h2, h3 { color: var(--ok); font-weight: normal; }
+  h1 { text-shadow: 0 0 5px var(--ok); }
+  code { color: var(--accent); }
+  pre { background:#10101a; border:1px solid #222; padding:.5rem .8rem; overflow-x:auto; font-size:.85rem; }
+  pre code { color: var(--fg); }
+  .controls { display:flex; gap:1rem; align-items:center; flex-wrap:wrap; margin: 1rem 0; }
+  textarea, select { background:#10101a; color:var(--fg); border:1px solid #333; padding:.3rem .5rem; font: inherit; }
+  textarea { width: 100%; height: 9rem; box-sizing: border-box; }
+  input[type=range] { flex:1; min-width: 160px; accent-color: var(--ok); }
+  button { background:#10101a; color:var(--ok); border:1px solid #333; font: inherit; padding:.2rem .7rem; cursor:pointer; }
+  button:hover { border-color: var(--ok); }
+  button:disabled { color: var(--dim); cursor: default; border-color:#222; }
+  button.sel { border-color: var(--accent); color: var(--accent); }
+  ol li { margin-bottom: .4rem; }
+  details { border:1px solid #333; padding:.5rem 1rem; margin: 1rem 0; }
+  summary { cursor:pointer; color: var(--ok); }
+  details ul li { margin-bottom: .4rem; }
+  .error { color: var(--bad); }
+  .caption { min-height: 3em; }
+  .ok { color: var(--ok); } .bad { color: var(--bad); } .dim { color: var(--dim); } .hl { color: var(--accent); } .mid { color: var(--mid); }
+  .legend span { display:inline-block; width:.8rem; height:.8rem; vertical-align:middle; margin: 0 .3rem 0 .8rem; }
+  .board { display:flex; gap:1.2rem; flex-wrap:wrap; align-items:flex-start; }
+  #grid { background:#10101a; border:1px solid #222; }
+  #grid rect.cell { cursor:pointer; }
+  .side { flex:1; min-width: 220px; font-size:.9rem; }
+  .stats td { padding:.1rem .5rem .1rem 0; }
+  .stats td:first-child { color: var(--dim); }
+  .perf { width:100%; border-collapse: collapse; font-size:.9rem; }
+  .perf th { color: var(--dim); font-weight: normal; text-align:left; border-bottom:1px solid #333; padding:.3rem .4rem; }
+  .perf td { padding:.4rem; border-bottom:1px solid #1d1d2d; vertical-align:top; }
+  .perf td.num { text-align:right; white-space:nowrap; }
+</style>
+</head>
+<body>
+<h1>--- Day 9: Peaceful Parlor ---</h1>
+
+<h2>The idea</h2>
+<ol>
+  <li><strong>Model every cell as the set of tiles it could still be.</strong> The grid is a <code>Map&lt;int * int, Set&lt;Tile&gt;&gt;</code>. A tile is the set of directions it connects to, so an obstruction is the empty set. A given trace starts with one option, and a damaged trace starts with all six. Cells off the board count as obstructions.</li>
+  <li><strong>A tile is consistent</strong> when, in every direction, the neighbour still has some option that agrees about the connection. If I point east, my east neighbour must be able to point west, and if I don't point east, it must be able not to.</li>
+  <li><strong>Part 1</strong>: remove inconsistent tiles until nothing changes (a fixpoint). Each cell left with exactly one option is a deduced trace, so add up its print time. This rule is strictly stronger than the puzzle's "two neighbours already connect to it": a cell that is still undecided can also rule out options for its neighbours.</li>
+  <li><strong>Part 2</strong> wants one closed loop through every trace. The local rule can't see "one loop", so the solution has to search:
+    <ul>
+      <li>pick the undecided cell with the fewest options left, and try each option in turn,</li>
+      <li>propagate the consequences; a cell with no options left is a contradiction, so backtrack,</li>
+      <li>follow the chains of decided traces through every cell that just changed; a chain that closes before it has covered every trace is a <em>sub-loop</em>, so backtrack too.</li>
+    </ul>
+  </li>
+  <li>A board where every cell is decided and no sub-loop ever closed is exactly one loop.</li>
+</ol>
+
+<details>
+  <summary>Learn more: how it got fast enough</summary>
+  <p>The first two attempts didn't finish on the real 140×140 input. Profiling showed why, instead of guessing.</p>
+  <table class="perf">
+    <tr><th>Attempt</th><th>Result</th><th>Why</th></tr>
+    <tr><td>DFS along the loop path: start at a known tile and choose the next shape step by step</td><td class="num bad">&gt; 100 s</td>
+      <td>That's a Hamiltonian cycle search. A wrong turn walls off cells, and the search only notices when the loop closes thousands of steps later.</td></tr>
+    <tr><td>Cell-by-cell search, re-running part 1's global <code>fixpoint prune</code> after each guess</td><td class="num bad">&gt; 200 s</td>
+      <td>Measured: ~1 s per search node. 71% went into the fixpoint (≈4.4 passes, each rebuilding all 19,600 cells, ≈140 ms), 28% into scanning the whole board for sub-loops. Part 1 leaves ~1,700 cells undecided.</td></tr>
+    <tr><td>Same search with a <strong>worklist</strong>: re-check only the neighbours of a cell that shrank, and follow only the chains through changed cells</td><td class="num ok">24 s</td>
+      <td>The work now scales with what changed instead of with the board. That's 24 s end to end, including fsi startup and the tests.</td></tr>
+  </table>
+  <ul>
+    <li><strong>Constraint propagation</strong>: the worklist is the classic AC-3 algorithm. The fixpoint it reaches doesn't depend on the order of the worklist, so part 1's slower global fixpoint finds exactly the same cells.</li>
+    <li><strong>How much searching?</strong> On my input, this page's JS port of the same algorithm visits 1,883 search nodes and backtracks 1,398 times. So guessing matters: propagation alone leaves ~1,700 cells undecided.</li>
+    <li><strong>Fewest options first</strong> (the "minimum remaining values" heuristic): a cell with 2 options has a 50% chance of a right first guess, and a wrong guess usually fails quickly.</li>
+    <li><strong>Sub-loops</strong> are the one global rule. Every cell follows the local rules inside a sub-loop, so without this check the search would happily build several small loops.</li>
+    <li><strong>Immutable all the way</strong>: each guess is a new <code>Map</code> that shares structure with its parent, so backtracking is just returning <code>None</code>. There's no undo log.</li>
+    <li><strong><code>int64</code></strong>: position factors reach ~139,000 and the board has ~19,600 cells, so the sum overflows <code>int32</code>.</li>
+  </ul>
+</details>
+
+<details>
+  <summary>The F# search</summary>
+<pre><code>let rec propagate grid changed worklist =
+    match worklist with
+    | [] -> Some(grid, changed)
+    | p :: rest ->
+        let options = optionsAt grid p
+        let pruned = options |> Set.filter (consistent grid p)
+        if pruned.IsEmpty then None
+        elif pruned.Count = options.Count then propagate grid changed rest
+        else propagate (Map.add p pruned grid) (Set.add p changed) (neighbours p @ rest)
+
+let completeLoop (grid: Grid) =
+    let traceCount = grid |> Map.filter (fun _ -> isTrace) |> Map.count
+    let rec search grid changed worklist =
+        match propagate grid changed worklist with
+        | None -> None
+        | Some(grid, changed) when closesSubloop traceCount grid changed -> None
+        | Some(grid, _) ->
+            match mostConstrained grid with
+            | None -> Some grid
+            | Some(p, options) ->
+                options
+                |> Seq.tryPick (fun tile -> search (Map.add p (set [ tile ]) grid) (set [ p ]) (neighbours p))
+    let cells = grid |> Map.keys |> List.ofSeq
+    search grid (Set.ofList cells) cells</code></pre>
+</details>
+
+<h2>Try it</h2>
+<div class="controls">
+  Examples:
+  <button id="ex1">first example</button>
+  <button id="ex2">3×3</button>
+  <button id="ex3">larger example</button>
+</div>
+<textarea id="board" spellcheck="false"></textarea>
+<div class="controls">
+  <button id="apply">apply</button>
+  <span class="dim">Or paste your own board, up to 40×40. Everything runs in your browser.</span>
+</div>
+<div id="inputError" class="error"></div>
+
+<div class="controls">
+  <button id="mode1" class="sel">Part 1: deduce</button>
+  <button id="mode2">Part 2: complete the loop</button>
+</div>
+<div class="controls">
+  <button id="prev">◀</button>
+  <button id="play">▶ play</button>
+  <button id="next">▶|</button>
+  <span id="stepNo" class="dim"></span>
+  <input id="slider" type="range" min="0" value="0">
+  <select id="speed"><option value="300">slow</option><option value="80" selected>normal</option><option value="15">fast</option></select>
+</div>
+<div class="legend">
+  <span style="background:var(--fg)"></span>given
+  <span style="background:var(--ok)"></span>deduced
+  <span style="background:var(--mid)"></span>guessed
+  <span style="background:var(--bad)"></span>contradiction / sub-loop
+  <span style="border:2px solid var(--accent);box-sizing:border-box"></span>current cell
+</div>
+<div class="board">
+  <svg id="grid"></svg>
+  <div class="side">
+    <table class="stats">
+      <tr><td>print time</td><td id="sTime"></td></tr>
+      <tr><td>undecided</td><td id="sOpen"></td></tr>
+      <tr><td>guesses</td><td id="sGuess"></td></tr>
+      <tr><td>backtracks</td><td id="sBack"></td></tr>
+      <tr><td>depth</td><td id="sDepth"></td></tr>
+    </table>
+    <p id="cellInfo" class="dim">Click a cell to see the tiles it could still be. Faint lines show every direction an undecided cell might connect to, and the digit is its number of options.</p>
+  </div>
+</div>
+<p id="caption" class="caption"></p>
+
+<script>
+  // ---------- model: mirrors part2.fsx ----------
+  const N = 1, E = 2, S = 4, W = 8;
+  const DIRS = [[N, 0, -1], [E, 1, 0], [S, 0, 1], [W, -1, 0]];
+  const OPP = { [N]: S, [S]: N, [E]: W, [W]: E };
+  // tile ids: 0 = obstruction, 1..6 = shapes; an option set is a 7-bit mask over tile ids
+  const TILES = [0, N | S, E | W, S | E, S | W, N | E, N | W];
+  const SYMS = ['#', '|', '-', 'F', '7', 'L', 'J'];
+  const BASE = [0, 2, 3, 5, 7, 11, 13];
+  const OBST = 1, ALL_SHAPES = 0b1111110;
+  // same order F# iterates a Set<Set<Dir>> in: L | J F - 7
+  const GUESS_ORDER = [5, 1, 6, 3, 2, 4];
+
+  const bits = m => { let c = 0; while (m) { c += m & 1; m >>= 1; } return c; };
+  const only = m => Math.log2(m) | 0;
+
+  function parse(text) {
+    const lines = text.split('\n').map(l => l.trim()).filter(l => l.length);
+    if (!lines.length) throw new Error('empty board');
+    const h = lines.length, w = lines[0].length;
+    if (lines.some(l => l.length !== w)) throw new Error('all lines must have the same length');
+    const cells = new Uint8Array(w * h);
+    lines.forEach((l, y) => [...l].forEach((c, x) => {
+      const k = SYMS.indexOf(c);
+      if (c === '.') cells[y * w + x] = ALL_SHAPES;
+      else if (k >= 0) cells[y * w + x] = 1 << k;
+      else throw new Error(`unknown tile '${c}' at ${x},${y}`);
+    }));
+    return { w, h, cells };
+  }
+
+  const optionsAt = (g, x, y) => (x < 0 || y < 0 || x >= g.w || y >= g.h) ? OBST : g.cells[y * g.w + x];
+  const neighbours = (g, i) => {
+    const x = i % g.w, y = (i / g.w) | 0;
+    return DIRS.map(([, dx, dy]) => [x + dx, y + dy])
+      .filter(([a, b]) => a >= 0 && b >= 0 && a < g.w && b < g.h).map(([a, b]) => b * g.w + a);
+  };
+
+  function consistent(g, i, t) {
+    const x = i % g.w, y = (i / g.w) | 0;
+    return DIRS.every(([d, dx, dy]) => {
+      const n = optionsAt(g, x + dx, y + dy);
+      for (let k = 0; k < 7; k++)
+        if ((n >> k & 1) && ((TILES[k] & OPP[d]) !== 0) === ((TILES[t] & d) !== 0)) return true;
+      return false;
+    });
+  }
+
+  // worklist propagation; mutates g.cells, returns false on contradiction
+  function propagate(g, worklist, changed, log) {
+    const stack = [...worklist].reverse();
+    while (stack.length) {
+      const i = stack.pop();
+      const options = g.cells[i];
+      let pruned = 0;
+      for (let k = 0; k < 7; k++) if ((options >> k & 1) && consistent(g, i, k)) pruned |= 1 << k;
+      if (pruned === 0) { log && log('contradiction', g, i); return false; }
+      if (pruned === options) continue;
+      g.cells[i] = pruned;
+      changed.add(i);
+      log && log('prune', g, i, { before: options });
+      const ns = neighbours(g, i);
+      for (let j = ns.length - 1; j >= 0; j--) stack.push(ns[j]);
+    }
+    return true;
+  }
+
+  const resolvedTrace = (g, i) => { const o = g.cells[i]; return bits(o) === 1 && o !== OBST ? only(o) : null; };
+
+  // the closed chain of decided traces through start, or null if it is open
+  function loopThrough(g, start) {
+    let t = resolvedTrace(g, start);
+    if (t === null) return null;
+    let p = start, out = TILES[t] & -TILES[t];
+    const cells = [start];
+    while (true) {
+      const [, dx, dy] = DIRS.find(([d]) => d === out);
+      const x = p % g.w + dx, y = ((p / g.w) | 0) + dy;
+      if (x < 0 || y < 0 || x >= g.w || y >= g.h) return null;
+      const q = y * g.w + x;
+      if (q === start) return cells;
+      const tq = resolvedTrace(g, q);
+      if (tq === null || cells.length > g.cells.length) return null;
+      out = TILES[tq] & ~OPP[out];
+      cells.push(q); p = q;
+    }
+  }
+
+  function mostConstrained(g) {
+    // F# Map order: x major, then y; first minimum wins
+    let best = -1, bestCount = 99;
+    for (let x = 0; x < g.w; x++) for (let y = 0; y < g.h; y++) {
+      const i = y * g.w + x, c = bits(g.cells[i]);
+      if (c > 1 && c < bestCount) { best = i; bestCount = c; }
+    }
+    return best;
+  }
+
+  const traceCount = g => g.cells.reduce((n, o) => n + (o !== OBST ? 1 : 0), 0);
+  const allCells = g => [...g.cells.keys()];
+
+  function deduce(g, log) {
+    g = { ...g, cells: g.cells.slice() };
+    propagate(g, allCells(g), new Set(), log);
+    return g;
+  }
+
+  function completeLoop(g0, log, stats = { nodes: 0, guesses: 0, backtracks: 0 }) {
+    const total = traceCount(g0);
+    function search(g, changed, worklist, depth) {
+      stats.nodes++;
+      if (!propagate(g, worklist, changed, log)) return null;
+      for (const i of changed) {
+        const loop = loopThrough(g, i);
+        if (loop && loop.length < total) { log && log('subloop', g, i, { loop }); return null; }
+      }
+      const p = mostConstrained(g);
+      if (p < 0) { log && log('solved', g, -1); return g; }
+      for (const k of GUESS_ORDER) {
+        if (!(g.cells[p] >> k & 1)) continue;
+        const g2 = { ...g, cells: g.cells.slice() };
+        g2.cells[p] = 1 << k;
+        stats.guesses++;
+        log && log('guess', g2, p, { tile: k, depth: depth + 1 });
+        const r = search(g2, new Set([p]), neighbours(g2, p), depth + 1);
+        if (r) return r;
+        stats.backtracks++;
+        log && log('backtrack', g, p, { tile: k, depth });
+      }
+      return null;
+    }
+    const g = { ...g0, cells: g0.cells.slice() };
+    return search(g, new Set(allCells(g)), allCells(g), 0);
+  }
+
+  function printTime(g) {
+    let sum = 0;
+    for (let i = 0; i < g.cells.length; i++) {
+      const t = resolvedTrace(g, i);
+      if (t !== null) sum += BASE[t] * (1 + ((i / g.w) | 0) + 1000 * (i % g.w));
+    }
+    return sum;
+  }
+
+  function render(g) {
+    let s = '';
+    for (let y = 0; y < g.h; y++) {
+      for (let x = 0; x < g.w; x++) {
+        const o = g.cells[y * g.w + x];
+        s += o === OBST ? '#' : bits(o) === 1 ? SYMS[only(o)] : '.';
+      }
+      s += '\n';
+    }
+    return s.trim();
+  }
+
+  const EXAMPLES = {
+    ex1: `...#..
+......
+F...F.
+L..7..
+......
+...#..`,
+    ex2: `F-7
+|#|
+L-J`,
+    ex3: `..........
+.|.F..|...
+..|....-..
+...L.F-..J
+L...#...-.
+.....-...|
+..7#L..|..
+|.........
+..||..-.-.
+..........`,
+  };
+
+  // ---------- UI ----------
+  if (typeof document !== 'undefined') {
+    const $ = id => document.getElementById(id);
+    const MAX = 40, MAX_FRAMES = 20000, CELL = 34;
+    const state = { g: null, given: null, mode: 1, frames: [], at: 0, timer: null, clicked: -1 };
+
+    function record(g0, mode) {
+      const frames = [];
+      let guessed = [], guesses = 0, backtracks = 0, depth = 0, truncated = false;
+      const push = (type, g, i, extra = {}) => {
+        if (frames.length >= MAX_FRAMES) { truncated = true; return; }
+        frames.push({ type, cells: g.cells.slice(), i, extra, guessed: guessed.slice(), guesses, backtracks, depth });
+      };
+      const log = (type, g, i, extra = {}) => {
+        if (type === 'guess') { guesses++; depth = extra.depth; guessed = guessed.filter(p => p !== i); guessed.push(i); }
+        if (type === 'backtrack') { backtracks++; depth = extra.depth; guessed = guessed.slice(0, guessed.indexOf(i)); }
+        push(type, g, i, extra);
+      };
+      push('start', g0, -1);
+      if (mode === 1) { const g = deduce(g0, log); push('done', g, -1); }
+      else if (!completeLoop(g0, log)) push('unsolvable', g0, -1);
+      return { frames, truncated };
+    }
+
+    function caption(f) {
+      const at = i => `(${i % state.g.w},${(i / state.g.w) | 0})`;
+      switch (f.type) {
+        case 'start': return state.mode === 1
+          ? 'Every damaged cell starts with all six shapes. The worklist holds every cell.'
+          : 'Same start as part 1. The search first propagates, then guesses the undecided cell with the fewest options.';
+        case 'prune': {
+          const left = f.cells[f.i];
+          return `${at(f.i)}: ${bits(f.extra.before)} → ${bits(left)} option${bits(left) > 1 ? 's' : ''}` +
+            (bits(left) === 1 ? `, so it must be <span class="ok">${SYMS[only(left)]}</span>` : '') +
+            '. Its neighbours go back on the worklist.';
+        }
+        case 'guess': return `<span class="mid">Guess</span> ${at(f.i)} = <span class="mid">${SYMS[f.extra.tile]}</span> (depth ${f.extra.depth}).`;
+        case 'contradiction': return `<span class="bad">Contradiction</span>: ${at(f.i)} has no consistent tile left. Undo the last guess.`;
+        case 'subloop': return `<span class="bad">Sub-loop</span> of ${f.extra.loop.length} traces closes through ${at(f.i)}, but the board has ${traceCount(state.g)}. Undo the last guess.`;
+        case 'backtrack': return `Backtrack: ${at(f.i)} = ${SYMS[f.extra.tile]} led nowhere, so try its next option.`;
+        case 'solved': return '<span class="ok">Every cell is decided and no sub-loop closed: one loop through every trace.</span>';
+        case 'done': return `<span class="ok">Fixpoint reached.</span> ${f.cells.filter(o => bits(o) > 1).length} cells stay undecided; they don't count towards the print time.`;
+        case 'unsolvable': return '<span class="bad">No single loop exists for this board.</span>';
+      }
+    }
+
+    function drawFrame() {
+      const f = state.frames[state.at], g = state.g;
+      const sub = new Set(f.type === 'subloop' ? f.extra.loop : []);
+      const guessed = new Set(f.guessed);
+      let svg = '';
+      for (let y = 0; y < g.h; y++) for (let x = 0; x < g.w; x++) {
+        const i = y * g.w + x, o = f.cells[i], px = x * CELL, py = y * CELL, c = CELL / 2;
+        svg += `<rect class="cell" data-i="${i}" x="${px}" y="${py}" width="${CELL}" height="${CELL}" fill="${o === OBST ? '#333' : '#10101a'}" stroke="#1d1d2d"/>`;
+        if (o === OBST) continue;
+        if (o === 0) { svg += `<text x="${px + c}" y="${py + c + 5}" fill="var(--bad)" text-anchor="middle" font-size="14" pointer-events="none">✗</text>`; continue; }
+        const single = bits(o) === 1;
+        let dirs = 0;
+        for (let k = 1; k < 7; k++) if (o >> k & 1) dirs |= TILES[k];
+        const colour = sub.has(i) || (f.type === 'contradiction' && f.i === i) ? 'var(--bad)'
+          : !single ? '#3a3a55'
+          : state.given[i] === o ? 'var(--fg)'
+          : guessed.has(i) ? 'var(--mid)' : 'var(--ok)';
+        const ends = { [N]: [c, 0], [E]: [CELL, c], [S]: [c, CELL], [W]: [0, c] };
+        for (const [d] of DIRS) if (dirs & d)
+          svg += `<line x1="${px + c}" y1="${py + c}" x2="${px + ends[d][0]}" y2="${py + ends[d][1]}" stroke="${colour}" stroke-width="${single ? 6 : 2}" stroke-linecap="round" pointer-events="none"/>`;
+        if (!single) svg += `<text x="${px + 4}" y="${py + 12}" fill="var(--dim)" font-size="10" pointer-events="none">${bits(o)}</text>`;
+      }
+      if (f.i >= 0) svg += `<rect x="${(f.i % g.w) * CELL + 1}" y="${((f.i / g.w) | 0) * CELL + 1}" width="${CELL - 2}" height="${CELL - 2}" fill="none" stroke="var(--accent)" stroke-width="2" pointer-events="none"/>`;
+      if (state.clicked >= 0) svg += `<rect x="${(state.clicked % g.w) * CELL + 3}" y="${((state.clicked / g.w) | 0) * CELL + 3}" width="${CELL - 6}" height="${CELL - 6}" fill="none" stroke="var(--off)" stroke-dasharray="3 2" pointer-events="none"/>`;
+      $('grid').innerHTML = svg;
+
+      $('stepNo').textContent = `step ${state.at} / ${state.frames.length - 1}${state.truncated ? ' (recording truncated)' : ''}`;
+      $('slider').value = state.at;
+      $('prev').disabled = state.at === 0;
+      $('next').disabled = state.at === state.frames.length - 1;
+      $('caption').innerHTML = caption(f);
+      $('sTime').textContent = printTime({ ...g, cells: f.cells }).toLocaleString('en');
+      $('sOpen').textContent = f.cells.filter(o => bits(o) > 1).length;
+      $('sGuess').textContent = f.guesses;
+      $('sBack').textContent = f.backtracks;
+      $('sDepth').textContent = f.depth;
+      if (state.clicked >= 0) {
+        const o = f.cells[state.clicked], at = `(${state.clicked % g.w},${(state.clicked / g.w) | 0})`;
+        const opts = [...Array(7).keys()].filter(k => o >> k & 1).map(k => SYMS[k]);
+        $('cellInfo').innerHTML = `${at} could be: <span class="hl">${opts.join(' ') || 'nothing'}</span>`;
+      }
+    }
+
+    function rebuild() {
+      stop();
+      const { frames, truncated } = record(state.g, state.mode);
+      Object.assign(state, { frames, truncated, at: 0 });
+      $('slider').max = frames.length - 1;
+      $('grid').setAttribute('width', state.g.w * CELL);
+      $('grid').setAttribute('height', state.g.h * CELL);
+      $('mode1').classList.toggle('sel', state.mode === 1);
+      $('mode2').classList.toggle('sel', state.mode === 2);
+      drawFrame();
+    }
+
+    function load(text) {
+      $('board').value = text;
+      try {
+        const g = parse(text);
+        if (g.w > MAX || g.h > MAX) throw new Error(`keep it at ${MAX}×${MAX} or smaller`);
+        $('inputError').textContent = '';
+        state.g = g; state.given = g.cells.slice(); state.clicked = -1;
+        rebuild();
+      } catch (e) { $('inputError').textContent = e.message; }
+    }
+
+    function stop() { clearInterval(state.timer); state.timer = null; $('play').textContent = '▶ play'; }
+    function play() {
+      if (state.timer) return stop();
+      if (state.at === state.frames.length - 1) state.at = 0;
+      $('play').textContent = '⏸ pause';
+      state.timer = setInterval(() => {
+        if (state.at >= state.frames.length - 1) return stop();
+        state.at++; drawFrame();
+      }, +$('speed').value);
+    }
+
+    $('prev').onclick = () => { stop(); state.at--; drawFrame(); };
+    $('next').onclick = () => { stop(); state.at++; drawFrame(); };
+    $('slider').oninput = e => { stop(); state.at = +e.target.value; drawFrame(); };
+    $('speed').onchange = () => { if (state.timer) { stop(); play(); } };
+    $('play').onclick = play;
+    $('mode1').onclick = () => { state.mode = 1; rebuild(); };
+    $('mode2').onclick = () => { state.mode = 2; rebuild(); };
+    $('apply').onclick = () => load($('board').value);
+    $('grid').onclick = e => { const i = e.target.dataset.i; if (i === undefined) return; state.clicked = +i; drawFrame(); };
+    for (const id of Object.keys(EXAMPLES)) $(id).onclick = () => load(EXAMPLES[id]);
+    load(EXAMPLES.ex1);
+  }
+
+  if (typeof module !== 'undefined') module.exports = { parse, deduce, completeLoop, printTime, render, EXAMPLES };
+</script>
+</body>
+</html>
