@@ -1,0 +1,529 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Day 10 – Icy Expanse: explainer</title>
+<style>
+  :root { --bg:#0f0f23; --fg:#cccccc; --dim:#666; --ok:#00cc00; --bad:#ff4444; --accent:#ffff66; --mid:#c39bd3; --off:#5dade2; }
+  body { background:var(--bg); color:var(--fg); font-family: "Source Code Pro", Consolas, monospace; max-width: 900px; margin: 2rem auto; padding: 0 1rem; line-height:1.5; }
+  h1, h2, h3 { color: var(--ok); font-weight: normal; }
+  h1 { text-shadow: 0 0 5px var(--ok); }
+  code { color: var(--accent); }
+  pre { background:#10101a; border:1px solid #222; padding:.5rem .8rem; overflow-x:auto; font-size:.85rem; }
+  pre code { color: var(--fg); }
+  .controls { display:flex; gap:1rem; align-items:center; flex-wrap:wrap; margin: 1rem 0; }
+  textarea, select { background:#10101a; color:var(--fg); border:1px solid #333; padding:.3rem .5rem; font: inherit; }
+  textarea { width: 100%; height: 9rem; box-sizing: border-box; }
+  input[type=range] { flex:1; min-width: 160px; accent-color: var(--ok); }
+  button { background:#10101a; color:var(--ok); border:1px solid #333; font: inherit; padding:.2rem .7rem; cursor:pointer; }
+  button:hover { border-color: var(--ok); }
+  button:disabled { color: var(--dim); cursor: default; border-color:#222; }
+  button.sel { border-color: var(--accent); color: var(--accent); }
+  ol li { margin-bottom: .4rem; }
+  details { border:1px solid #333; padding:.5rem 1rem; margin: 1rem 0; }
+  summary { cursor:pointer; color: var(--ok); }
+  details ul li { margin-bottom: .4rem; }
+  .error { color: var(--bad); }
+  .caption { min-height: 3em; }
+  .ok { color: var(--ok); } .bad { color: var(--bad); } .dim { color: var(--dim); } .hl { color: var(--accent); } .mid { color: var(--mid); }
+  .legend span { display:inline-block; width:.8rem; height:.8rem; vertical-align:middle; margin: 0 .3rem 0 .8rem; }
+  .board { display:flex; gap:1.2rem; flex-wrap:wrap; align-items:flex-start; }
+  #grid { background:#10101a; border:1px solid #222; max-width:100%; }
+  .side { flex:1; min-width: 220px; font-size:.9rem; }
+  .stats td { padding:.1rem .5rem .1rem 0; }
+  .stats td:first-child { color: var(--dim); }
+  .perf { width:100%; border-collapse: collapse; font-size:.9rem; }
+  .perf th { color: var(--dim); font-weight: normal; text-align:left; border-bottom:1px solid #333; padding:.3rem .4rem; }
+  .perf td { padding:.4rem; border-bottom:1px solid #1d1d2d; vertical-align:top; }
+  .perf td.num { text-align:right; white-space:nowrap; }
+  .matrix { border-collapse: collapse; font-size:.8rem; margin-top:.5rem; }
+  .matrix td, .matrix th { padding:.05rem .35rem; text-align:right; border:1px solid #1d1d2d; font-weight:normal; }
+  .matrix th { color: var(--dim); }
+  .matrix td.pick { color: var(--bg); background: var(--ok); }
+  #sequence { word-break: break-all; font-size:.9rem; }
+  #sequence .done { color: var(--ok); } #sequence .now { color: var(--bg); background: var(--accent); }
+</style>
+</head>
+<body>
+<h1>--- Day 10: Icy Expanse ---</h1>
+
+<h2>The idea</h2>
+<ol>
+  <li><strong>Part 1 looks like multi-robot path finding, but it is really an assignment problem.</strong> Robots are interchangeable and so are shelters. If robot A's shortest path runs into robot B, A stops next to B, B continues along A's remaining path to A's shelter, and A steps into B's old cell and follows B's path. A saves one move and spends one extra, so the total doesn't change. The "no two robots in one cell" rule never costs extra moves.</li>
+  <li>So: BFS from every robot gives a <em>robot × shelter</em> distance matrix, and the answer is the cheapest way to give each robot its own shelter.</li>
+  <li><strong>Brute force</strong> over all permutations works on the example, but one input region has 12 robots: 12! ≈ 479M permutations. Instead, <strong>dynamic programming</strong> places robots one at a time and only remembers the cheapest cost for each <em>set of taken shelters</em>. How you got there doesn't matter to the robots that are still waiting. That's at most 2¹² = 4,096 sets.</li>
+  <li><strong>Part 2</strong> broadcasts every instruction to all robots, and robots blocked by a wall just stay put. A state is the list of all robot positions and a broadcast is one step, so the answer is a shortest path through that joint state space.</li>
+  <li>In every region of the input, each robot has its own walled-off compartment with exactly one shelter, so robots never meet. But plain BFS still drowns: 12 compartments of 17 cells is 17¹² ≈ 5.8·10¹⁴ joint states.</li>
+  <li><strong>A* with a pairwise heuristic</strong> fixes it. For each pair of robots, a backwards BFS from "both in their shelter" gives the <em>exact</em> number of broadcasts that pair needs from any pair of positions. The whole group can never do better than its hardest pair, so the maximum over all pairs is an admissible (and consistent) lower bound. It's tight enough that A* expands at most ~1,700 states per region.</li>
+</ol>
+
+<details>
+  <summary>Learn more: what was fast enough</summary>
+  <table class="perf">
+    <tr><th>Attempt</th><th>Result</th><th>Why</th></tr>
+    <tr><td>Part 1: brute force over all permutations of shelters</td><td class="num bad">&gt; 230 s</td>
+      <td>Killed. The 12-robot region alone has 12! ≈ 479M permutations, each one built as an immutable list.</td></tr>
+    <tr><td>Part 1: DP over sets of taken shelters</td><td class="num ok">14 s</td>
+      <td>At most 4,096 states. That's 14 s end to end, mostly fsi startup.</td></tr>
+    <tr><td>Part 2: plain BFS over joint states (Python prototype)</td><td class="num bad">&gt; 200 s</td>
+      <td>Region 1 (4 robots) already visits 329,645 states. Region 2 (12 robots) never finished.</td></tr>
+    <tr><td>Part 2: A* + pairwise heuristic (Python prototype)</td><td class="num ok">13 s</td>
+      <td>Expands 142 / 449 / 901 / 1,656 / 1,049 states for the five regions. Almost all the time goes into one pair table: the 2-robot region has 1,151 cells per compartment, so 1,151² ≈ 1.3M pair states.</td></tr>
+    <tr><td>Part 2: the same A* in F#, pair tables as immutable <code>Map&lt;Pos * Pos, int&gt;</code></td><td class="num bad">73 s</td>
+      <td>Dominated by that 1.3M-state pair table: a list of 5.3M nested-tuple edges, <code>groupBy</code> on generic structural hashing, then a balanced tree with ~20 generic tuple comparisons per lookup. Lots of garbage: 1,009 gen0 collections.</td></tr>
+    <tr><td>Part 2: pair tables as flat <code>int[]</code></td><td class="num ok">0.8 s</td>
+      <td>A pair state is the int <code>a * cellsB + b</code>. Moves, reverse edges (grouped by target), distances and the BFS queue are all arrays, so every lookup is one array read. Positions map to cell numbers through a small <code>Map</code> per compartment. The solve takes ~0.8 s, and the whole run is ~14 s, almost all of it fsi startup.</td></tr>
+  </table>
+  <ul>
+    <li><strong>Why a set and not a bitmask?</strong> The classic version of this DP keys on an integer bitmask. The F# version keys on a <code>Set&lt;Pos&gt;</code> instead: F# sets are comparable, so they work as map keys, and the code reads like the idea. This page's JS uses a bitmask, which is the same thing.</li>
+    <li><strong>Why pairs and not singles?</strong> A single robot's own shortest path is also a lower bound, but it ignores the main difficulty: one broadcast has to suit everybody. Two robots in different mazes already fight over every instruction, and the pair table captures that exactly.</li>
+    <li><strong>Mutation, but contained</strong>: <code>pairDistances</code> mutates arrays internally, but nothing escapes except a pure lookup function <code>Pos * Pos -&gt; int</code>. The rest (parsing, A*, the heuristic) stays immutable. A* only expands ~1,700 states, so immutable <code>Set</code>/<code>Map</code> are fine there.</li>
+    <li><strong>Consistency</strong>: each pair table changes by at most 1 per broadcast, and so does their maximum. So A* can stop the first time it pops a goal state, without reopening states.</li>
+    <li><strong>Assumption</strong>: the pair tables assume each robot has its own compartment with exactly one shelter. That holds for the example and my input. This page checks it and refuses part 2 otherwise.</li>
+  </ul>
+</details>
+
+<details>
+  <summary>The F# code</summary>
+<pre><code>// part 1: cheapest cost found so far for each set of taken shelters
+type Cheapest = Map&lt;Set&lt;Pos&gt;, int&gt;
+
+let placeRobot (shelters: Pos list) (cheapest: Cheapest) (distances: Map&lt;Pos, int&gt;) : Cheapest =
+    [ for KeyValue(taken, cost) in cheapest do
+          for shelter in shelters do
+              if not (taken.Contains shelter) then
+                  let distance = distances |&gt; Map.tryFind shelter |&gt; Option.defaultValue unreachable
+                  taken.Add shelter, cost + distance ]
+    |&gt; List.groupBy fst
+    |&gt; List.map (fun (taken, options) -&gt; taken, options |&gt; List.map snd |&gt; List.min)
+    |&gt; Map.ofList
+
+let fewestInstructions (region: Region) =
+    region.Robots
+    |&gt; List.map (distancesFrom region.Open)
+    |&gt; List.fold (placeRobot region.Shelters) (Map [ Set.empty, 0 ])
+    |&gt; Map.values
+    |&gt; Seq.min
+
+// part 2: exact broadcasts for two robots, from every pair of positions.
+// a pair state (a, b) is the int a * cellsB + b, so the whole table lives in flat int arrays
+let pairDistances (region: Region) (robotA: Pos) (robotB: Pos) : Pos * Pos -&gt; int =
+    // ... number each compartment's cells, precompute movesA / movesB per direction ...
+    let target state k = movesA[(state / nb) * 4 + k] * nb + movesB[(state % nb) * 4 + k]
+
+    // reverse edges, grouped by target: predecessors of t are predecessors[offsets[t] .. offsets[t + 1] - 1]
+    let offsets = Array.zeroCreate (size + 1)
+    for s in 0 .. size - 1 do
+        for k in 0..3 do
+            let t = target s k
+            offsets[t + 1] &lt;- offsets[t + 1] + 1
+    for t in 0 .. size - 1 do
+        offsets[t + 1] &lt;- offsets[t + 1] + offsets[t]
+    let cursor = Array.copy offsets
+    let predecessors = Array.zeroCreate (size * 4)
+    for s in 0 .. size - 1 do
+        for k in 0..3 do
+            let t = target s k
+            predecessors[cursor[t]] &lt;- s
+            cursor[t] &lt;- cursor[t] + 1
+
+    // backwards BFS from both robots in their shelter
+    let distance = Array.create size -1
+    let queue = Array.zeroCreate size
+    distance[goal] &lt;- 0
+    queue[0] &lt;- goal
+    let mutable head, tail = 0, 1
+    while head &lt; tail do
+        let t = queue[head]
+        head &lt;- head + 1
+        for e in offsets[t] .. offsets[t + 1] - 1 do
+            let s = predecessors[e]
+            if distance[s] &lt; 0 then
+                distance[s] &lt;- distance[t] + 1
+                queue[tail] &lt;- s
+                tail &lt;- tail + 1
+
+    fun (a, b) -&gt;
+        let d = distance[indexA[a] * nb + indexB[b]]
+        if d &lt; 0 then unreachable else d
+
+let fewestBroadcasts (region: Region) =
+    aStar
+        region.Robots
+        (List.forall region.Shelters.Contains)
+        (pairwiseHeuristic region)   // max over all pairDistances tables
+        (fun state -&gt; directions |&gt; Seq.map (broadcast region.Open state))</code></pre>
+</details>
+
+<h2>Try it</h2>
+<div class="controls">
+  <button id="loadExample">load the example</button>
+  <span class="dim">Or paste your own regions, separated by blank lines. Everything runs in your browser.</span>
+</div>
+<textarea id="input" spellcheck="false"></textarea>
+<div class="controls">
+  <button id="apply">apply</button>
+  <span id="answers"></span>
+</div>
+<div id="inputError" class="error"></div>
+
+<div class="controls">
+  Region: <span id="regions"></span>
+</div>
+<div class="controls">
+  <button id="mode1" class="sel">Part 1: one robot at a time</button>
+  <button id="mode2">Part 2: broadcast</button>
+</div>
+<div class="controls">
+  <button id="prev">◀</button>
+  <button id="play">▶ play</button>
+  <button id="next">▶|</button>
+  <span id="stepNo" class="dim"></span>
+  <input id="slider" type="range" min="0" value="0">
+  <select id="speed"><option value="400">slow</option><option value="150" selected>normal</option><option value="40">fast</option></select>
+</div>
+<div class="legend">
+  <span style="background:#2a2a3a"></span>crystal
+  <span style="border:2px solid var(--ok);box-sizing:border-box"></span>shelter
+  <span style="background:var(--accent);border-radius:50%"></span>robot (one colour each)
+  <span style="background:var(--accent);opacity:.25"></span>trail
+</div>
+<div class="board">
+  <svg id="grid"></svg>
+  <div class="side">
+    <table class="stats" id="stats"></table>
+    <div id="extra"></div>
+  </div>
+</div>
+<p id="caption" class="caption"></p>
+<p id="sequence"></p>
+
+<script>
+  // ---------- model: mirrors part1.fsx / part2.fsx ----------
+  const INF = 1e9;
+  // same order as the F# `directions`: right, left, down, up
+  const DIRS = [[1, 0, 'R', 'right'], [-1, 0, 'L', 'left'], [0, 1, 'D', 'down'], [0, -1, 'U', 'up']];
+
+  function parseRegion(block) {
+    const lines = block.split('\n').map(l => l.trim()).filter(l => l.length);
+    const h = lines.length, w = Math.max(...lines.map(l => l.length));
+    const cells = [];
+    lines.forEach((l, y) => { for (let x = 0; x < w; x++) {
+      const c = l[x] ?? '#';
+      if (!'#.@S'.includes(c)) throw new Error(`unknown tile '${c}' at ${x},${y}`);
+      cells.push(c);
+    } });
+    const robots = [], shelters = [];
+    cells.forEach((c, i) => { if (c === '@') robots.push(i); if (c === 'S') shelters.push(i); });
+    if (!robots.length) throw new Error('a region without robots');
+    if (robots.length > shelters.length) throw new Error('more robots than shelters');
+    return { w, h, cells, robots, shelters };
+  }
+
+  const parse = text => text.replace(/\r/g, '').trim().split(/\n\s*\n/).map(parseRegion);
+
+  function move(r, i, [dx, dy]) {
+    const x = i % r.w + dx, y = ((i / r.w) | 0) + dy;
+    return x >= 0 && y >= 0 && x < r.w && y < r.h && r.cells[y * r.w + x] !== '#' ? y * r.w + x : i;
+  }
+
+  function bfsFrom(r, start) {
+    const dist = new Int32Array(r.w * r.h).fill(-1), parent = new Int32Array(r.w * r.h).fill(-1), reach = [start];
+    dist[start] = 0;
+    for (let q = 0; q < reach.length; q++) {
+      const p = reach[q];
+      for (const d of DIRS) { const t = move(r, p, d); if (dist[t] < 0) { dist[t] = dist[p] + 1; parent[t] = p; reach.push(t); } }
+    }
+    return { dist, parent, reach };
+  }
+
+  const dirBetween = (r, a, b) => DIRS.find(d => move(r, a, d) === b);
+
+  // ---------- part 1: DP over sets of taken shelters (a bitmask here) ----------
+  function part1(r) {
+    const searches = r.robots.map(s => bfsFrom(r, s));
+    const S = r.shelters;
+    if (S.length > 20) return { error: 'part 1 on this page handles up to 20 shelters' };
+    const matrix = searches.map(s => S.map(p => s.dist[p] < 0 ? INF : s.dist[p]));
+    const layers = [new Map([[0, { cost: 0, prev: -1, shelter: -1 }]])];
+    for (let i = 0; i < r.robots.length; i++) {
+      const next = new Map();
+      for (const [mask, e] of layers[i]) for (let k = 0; k < S.length; k++) {
+        if (mask >> k & 1) continue;
+        const cost = Math.min(INF, e.cost + matrix[i][k]), m = mask | 1 << k;
+        if (!next.has(m) || cost < next.get(m).cost) next.set(m, { cost, prev: mask, shelter: k });
+      }
+      layers.push(next);
+    }
+    let [mask, best] = [...layers.at(-1)].reduce((a, b) => b[1].cost < a[1].cost ? b : a);
+    if (best.cost >= INF) return { error: 'some robot cannot reach a free shelter' };
+    const assign = [];
+    for (let i = r.robots.length; i > 0; i--) { const e = layers[i].get(mask); assign[i - 1] = e.shelter; mask = e.prev; }
+    const paths = assign.map((k, i) => {
+      const path = [];
+      for (let p = S[k]; p !== r.robots[i]; p = searches[i].parent[p]) path.unshift(p);
+      return path;
+    });
+    const states = layers.reduce((n, l) => n + l.size, 0);
+    return { cost: best.cost, assign, paths, matrix, states };
+  }
+
+  // ---------- part 2: A* over joint states with a pairwise heuristic ----------
+  function pairTable(r, ca, cb, ga, gb) {
+    const na = ca.length, nb = cb.length, size = na * nb;
+    const ia = new Map(ca.map((p, i) => [p, i])), ib = new Map(cb.map((p, i) => [p, i]));
+    const mvA = new Int32Array(na * 4), mvB = new Int32Array(nb * 4);
+    ca.forEach((p, i) => DIRS.forEach((d, k) => mvA[i * 4 + k] = ia.get(move(r, p, d))));
+    cb.forEach((p, i) => DIRS.forEach((d, k) => mvB[i * 4 + k] = ib.get(move(r, p, d))));
+    // reverse edges in CSR form: who can reach state t in one broadcast?
+    const start = new Int32Array(size + 1);
+    const target = (s, k) => mvA[((s / nb) | 0) * 4 + k] * nb + mvB[(s % nb) * 4 + k];
+    for (let s = 0; s < size; s++) for (let k = 0; k < 4; k++) start[target(s, k) + 1]++;
+    for (let t = 0; t < size; t++) start[t + 1] += start[t];
+    const fill = start.slice(0, size), preds = new Int32Array(size * 4);
+    for (let s = 0; s < size; s++) for (let k = 0; k < 4; k++) preds[fill[target(s, k)]++] = s;
+    const dist = new Int32Array(size).fill(-1), queue = new Int32Array(size);
+    const goal = ia.get(ga) * nb + ib.get(gb);
+    dist[goal] = 0; queue[0] = goal;
+    for (let q = 0, end = 1; q < end; q++) {
+      const t = queue[q];
+      for (let e = start[t]; e < start[t + 1]; e++) { const s = preds[e]; if (dist[s] < 0) { dist[s] = dist[t] + 1; queue[end++] = s; } }
+    }
+    return (pa, pb) => { const v = dist[ia.get(pa) * nb + ib.get(pb)]; return v < 0 ? INF : v; };
+  }
+
+  class Heap {
+    constructor(less) { this.a = []; this.less = less; }
+    get size() { return this.a.length; }
+    push(x) { const a = this.a; a.push(x); let i = a.length - 1;
+      while (i > 0) { const p = (i - 1) >> 1; if (!this.less(a[i], a[p])) break; [a[i], a[p]] = [a[p], a[i]]; i = p; } }
+    pop() { const a = this.a, top = a[0], last = a.pop();
+      if (a.length) { a[0] = last; let i = 0;
+        while (true) { const l = 2 * i + 1, rr = l + 1; let m = i;
+          if (l < a.length && this.less(a[l], a[m])) m = l;
+          if (rr < a.length && this.less(a[rr], a[m])) m = rr;
+          if (m === i) break; [a[i], a[m]] = [a[m], a[i]]; i = m; } }
+      return top; }
+  }
+
+  function part2(r, maxExpanded = 500000) {
+    const n = r.robots.length;
+    const comps = r.robots.map(s => bfsFrom(r, s).reach);
+    const owner = new Map();
+    for (let i = 0; i < n; i++) for (const p of comps[i]) {
+      if (owner.has(p)) return { error: 'part 2 on this page needs every robot in its own compartment' };
+      owner.set(p, i);
+    }
+    const goals = comps.map(c => c.filter(p => r.cells[p] === 'S'));
+    if (goals.some(g => g.length !== 1)) return { error: 'part 2 on this page needs exactly one shelter per compartment' };
+    const shelterOf = goals.map(g => g[0]);
+    for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++)
+      if (comps[i].length * comps[j].length > 4e6) return { error: 'compartments too big for the pair tables in a browser' };
+    const tables = [];
+    for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++)
+      tables.push([i, j, pairTable(r, comps[i], comps[j], shelterOf[i], shelterOf[j])]);
+    const h = s => tables.reduce((m, [i, j, t]) => Math.max(m, t(s[i], s[j])), 0);
+    // tie-break like the F# Set<int * int * Pos list>: f, then g, then positions as (x, y)
+    const cmpState = (a, b) => {
+      for (let i = 0; i < a.length; i++) {
+        const dx = a[i] % r.w - b[i] % r.w; if (dx) return dx;
+        const dy = a[i] - b[i]; if (dy) return dy;
+      }
+      return 0;
+    };
+    const heap = new Heap((a, b) => a[0] !== b[0] ? a[0] < b[0] : a[1] !== b[1] ? a[1] < b[1] : cmpState(a[2], b[2]) < 0);
+    const isGoal = s => s.every(p => r.cells[p] === 'S');
+    const key = s => s.join(',');
+    const start = r.robots.slice();
+    const best = new Map([[key(start), 0]]), parent = new Map();
+    heap.push([h(start), 0, start]);
+    let expanded = 0;
+    while (heap.size) {
+      const [, g, s] = heap.pop(), k = key(s);
+      if (isGoal(s)) {
+        const path = [{ state: s }];
+        for (let c = k; parent.has(c); ) { const p = parent.get(c); path[0].dir = p.dir; path.unshift({ state: p.state }); c = key(p.state); }
+        path.forEach(step => step.h = h(step.state));
+        return { cost: g, path, expanded, h0: h(start), pairs: tables.length };
+      }
+      if (g > best.get(k)) continue;
+      if (++expanded > maxExpanded) return { error: `gave up after ${maxExpanded} expanded states` };
+      for (const d of DIRS) {
+        const ns = s.map(p => move(r, p, d)), nk = key(ns);
+        if (g + 1 < (best.get(nk) ?? Infinity)) { best.set(nk, g + 1); parent.set(nk, { state: s, dir: d }); heap.push([g + 1 + h(ns), g + 1, ns]); }
+      }
+    }
+    return { error: 'no broadcast sequence gets every robot into a shelter' };
+  }
+
+  const EXAMPLE = `###################
+#@#...#@....#@....#
+#.#.#.#.###.#.#####
+#...#.#.#.#.#.#...#
+#.#####.#.#.#.#.#.#
+#....S#...#S#...#S#
+###################
+
+#########################
+#@..#.#@....#@..#.#@....#
+#.###.#.#####.#.#.#####.#
+#.....#.#...#.#.#.#.#...#
+#####.#.#.###.###.#.#.###
+#....S#....S#....S#....S#
+#########################
+
+#########################
+#@..#...#@....#.#@......#
+#.#.#.#.#.#####.#.#.#####
+#.#...#.#.#.....#.#.....#
+#.#######.#.###.#.#####.#
+#...#...#.#...#.#.#...#.#
+#.#.#.###.###.#.#.###.#.#
+#.#....S#.....#S#...#..S#
+#########################`;
+
+  // ---------- view ----------
+  if (typeof document !== 'undefined') {
+    const $ = id => document.getElementById(id);
+    const COLORS = ['#ffff66', '#5dade2', '#ff9f43', '#c39bd3', '#48dbfb', '#ff6b81', '#1dd1a1', '#feca57', '#a29bfe', '#f8a5c2', '#7bed9f', '#e17055'];
+    const colour = i => COLORS[i % COLORS.length];
+    const state = { regions: [], results: [], region: 0, mode: 1, frames: [], at: 0, timer: null };
+
+    function framesFor(r, mode, res) {
+      if (res.error) return [{ pos: r.robots, caption: `<span class="bad">${res.error}</span>` }];
+      const frames = [{ pos: r.robots.slice(), caption: 'Initial state.', moved: [] }];
+      if (mode === 1) {
+        res.paths.forEach((path, i) => {
+          let from = r.robots[i];
+          path.forEach((p, k) => {
+            const pos = frames.at(-1).pos.slice(); pos[i] = p;
+            frames.push({ pos, moved: [i], letter: dirBetween(r, from, p)[2],
+              caption: `Robot <span style="color:${colour(i)}">●${i + 1}</span> moves ${dirBetween(r, from, p)[3]} (${k + 1}/${path.length}).` });
+            from = p;
+          });
+        });
+      } else {
+        res.path.slice(1).forEach((step, t) => {
+          const before = res.path[t].state;
+          const moved = step.state.map((p, i) => p !== before[i] ? i : -1).filter(i => i >= 0);
+          const stuck = r.robots.length - moved.length;
+          frames.push({ pos: step.state, moved, letter: step.dir[2],
+            caption: `Broadcast <span class="hl">${step.dir[3]}</span>: ${moved.length} robot${moved.length === 1 ? '' : 's'} moved, ${stuck} blocked. ` +
+              `Heuristic says at least <span class="hl">${step.h}</span> more; really ${res.cost - t - 1}.` });
+        });
+        frames[0].caption = `Initial state. The hardest pair needs ${res.h0} broadcasts, so that's a lower bound for the group.`;
+      }
+      frames.at(-1).caption += ' <span class="ok">Every robot is in a shelter.</span>';
+      return frames;
+    }
+
+    function drawFrame() {
+      const r = state.regions[state.region], res = state.results[state.region][state.mode - 1];
+      const f = state.frames;
+      state.at = Math.max(0, Math.min(state.at, f.length - 1));
+      const CELL = Math.max(6, Math.min(24, Math.floor(860 / r.w)));
+      const svg = $('grid');
+      svg.setAttribute('width', r.w * CELL); svg.setAttribute('height', r.h * CELL);
+      const trail = r.robots.map(() => new Set());
+      for (let t = 0; t <= state.at; t++) f[t].pos.forEach((p, i) => trail[i].add(p));
+      const owner = new Map();
+      if (state.mode === 1 && !res.error) res.assign.forEach((k, i) => owner.set(r.shelters[k], i));
+      const out = [];
+      r.cells.forEach((c, i) => {
+        const x = (i % r.w) * CELL, y = ((i / r.w) | 0) * CELL;
+        if (c === '#') out.push(`<rect x="${x}" y="${y}" width="${CELL}" height="${CELL}" fill="#2a2a3a"/>`);
+        if (c === 'S') out.push(`<rect x="${x + 1.5}" y="${y + 1.5}" width="${CELL - 3}" height="${CELL - 3}" fill="none" stroke="${owner.has(i) ? colour(owner.get(i)) : 'var(--ok)'}" stroke-width="2"/>`);
+      });
+      trail.forEach((cells, i) => cells.forEach(p => out.push(
+        `<rect x="${(p % r.w) * CELL + CELL * .3}" y="${((p / r.w) | 0) * CELL + CELL * .3}" width="${CELL * .4}" height="${CELL * .4}" fill="${colour(i)}" opacity=".3"/>`)));
+      f[state.at].pos.forEach((p, i) => {
+        const home = r.cells[p] === 'S';
+        out.push(`<circle cx="${(p % r.w + .5) * CELL}" cy="${(((p / r.w) | 0) + .5) * CELL}" r="${CELL * .36}" fill="${colour(i)}"` +
+          (home ? ` stroke="var(--ok)" stroke-width="${Math.max(1.5, CELL / 8)}"` : '') + `/>`);
+      });
+      svg.innerHTML = out.join('');
+
+      $('slider').max = f.length - 1; $('slider').value = state.at;
+      $('stepNo').textContent = `${state.at} / ${f.length - 1}`;
+      $('prev').disabled = state.at === 0; $('next').disabled = state.at === f.length - 1;
+      $('caption').innerHTML = f[state.at].caption;
+      $('sequence').innerHTML = f.length > 1 ? 'Instructions: ' + f.slice(1).map((fr, k) =>
+        `<span class="${k + 1 < state.at ? 'done' : k + 1 === state.at ? 'now' : ''}"${state.mode === 1 ? ` style="${k + 1 > state.at ? `color:${colour(fr.moved[0])}` : ''}"` : ''}>${fr.letter}</span>`).join('') : '';
+
+      const rows = [['robots', r.robots.length], ['shelters', r.shelters.length]];
+      if (!res.error && state.mode === 1) rows.push(['fewest instructions', `<span class="hl">${res.cost}</span>`], ['DP states', res.states],
+        ['permutations', fmtPerms(r.shelters.length, r.robots.length)]);
+      if (!res.error && state.mode === 2) rows.push(['fewest broadcasts', `<span class="hl">${res.cost}</span>`], ['pair tables', res.pairs],
+        ['A* expanded', res.expanded], ['lower bound at start', res.h0], ['heuristic now', res.path[state.at].h]);
+      $('stats').innerHTML = rows.map(([k, v]) => `<tr><td>${k}</td><td>${v}</td></tr>`).join('');
+      $('extra').innerHTML = state.mode === 1 && !res.error && r.shelters.length <= 14 ? matrixHtml(r, res) : '';
+    }
+
+    function fmtPerms(s, n) { let p = 1; for (let i = 0; i < n; i++) p *= s - i; return p.toLocaleString('en'); }
+
+    function matrixHtml(r, res) {
+      return '<div class="dim">distance robot → shelter (picked in green)</div><table class="matrix"><tr><th></th>' +
+        r.shelters.map((_, k) => `<th>S${k + 1}</th>`).join('') + '</tr>' +
+        res.matrix.map((row, i) => `<tr><th style="color:${colour(i)}">●${i + 1}</th>` +
+          row.map((d, k) => `<td class="${res.assign[i] === k ? 'pick' : ''}">${d >= INF ? '∞' : d}</td>`).join('') + '</tr>').join('') + '</table>';
+    }
+
+    function rebuild() {
+      stop();
+      const r = state.regions[state.region];
+      state.frames = framesFor(r, state.mode, state.results[state.region][state.mode - 1]);
+      state.at = 0;
+      $('mode1').classList.toggle('sel', state.mode === 1);
+      $('mode2').classList.toggle('sel', state.mode === 2);
+      [...$('regions').children].forEach((b, i) => b.classList.toggle('sel', i === state.region));
+      drawFrame();
+    }
+
+    function load(text) {
+      $('input').value = text;
+      try {
+        const regions = parse(text);
+        if (regions.some(r => r.w * r.h > 120 * 120)) throw new Error('keep regions at 120×120 or smaller');
+        const results = regions.map(r => [part1(r), part2(r)]);
+        $('inputError').textContent = '';
+        Object.assign(state, { regions, results, region: 0 });
+        $('regions').innerHTML = '';
+        regions.forEach((_, i) => {
+          const b = document.createElement('button'); b.textContent = i + 1;
+          b.onclick = () => { state.region = i; rebuild(); };
+          $('regions').appendChild(b);
+        });
+        const product = k => results.some(r => r[k].error) ? '?' : results.reduce((p, r) => p * BigInt(r[k].cost), 1n).toString();
+        $('answers').innerHTML = `part 1: <span class="hl">${product(0)}</span> (${results.map(r => r[0].cost ?? '?').join(' × ')}) · ` +
+          `part 2: <span class="hl">${product(1)}</span> (${results.map(r => r[1].cost ?? '?').join(' × ')})`;
+        rebuild();
+      } catch (e) { $('inputError').textContent = e.message; }
+    }
+
+    function stop() { clearInterval(state.timer); state.timer = null; $('play').textContent = '▶ play'; }
+    function play() {
+      if (state.timer) return stop();
+      if (state.at === state.frames.length - 1) state.at = 0;
+      $('play').textContent = '⏸ pause';
+      state.timer = setInterval(() => {
+        if (state.at >= state.frames.length - 1) return stop();
+        state.at++; drawFrame();
+      }, +$('speed').value);
+    }
+
+    $('prev').onclick = () => { stop(); state.at--; drawFrame(); };
+    $('next').onclick = () => { stop(); state.at++; drawFrame(); };
+    $('slider').oninput = e => { stop(); state.at = +e.target.value; drawFrame(); };
+    $('speed').onchange = () => { if (state.timer) { stop(); play(); } };
+    $('play').onclick = play;
+    $('mode1').onclick = () => { state.mode = 1; rebuild(); };
+    $('mode2').onclick = () => { state.mode = 2; rebuild(); };
+    $('apply').onclick = () => load($('input').value);
+    $('loadExample').onclick = () => load(EXAMPLE);
+    load(EXAMPLE);
+  }
+
+  if (typeof module !== 'undefined') module.exports = { parse, part1, part2, EXAMPLE };
+</script>
+</body>
+</html>
