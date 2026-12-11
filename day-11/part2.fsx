@@ -63,23 +63,99 @@ let apply acc =
     | Add x -> acc + x
     | SubtractFrom x -> x - acc
 
-let step acc ((operation, condition): Instruction) =
-    if holds acc condition then apply acc operation else acc
+/// None means unbounded in that direction
+type Interval = { From: int64 option; To: int64 option }
 
-let execute (program: Instruction list) (acc: int64) = List.fold step acc program
+let everything = { From = None; To = None }
 
-let solve lines = execute (parse lines) 2026L
+let region =
+    function
+    | Always -> [ everything ]
+    | LessThan y -> [ { From = None; To = Some(y - 1L) } ]
+    | GreaterThan y -> [ { From = Some(y + 1L); To = None } ]
+
+let outside =
+    function
+    | Always -> []
+    | LessThan y -> [ { From = Some y; To = None } ]
+    | GreaterThan y -> [ { From = None; To = Some y } ]
+
+let intersect a b =
+    let tighter pick x y =
+        match x, y with
+        | Some x, Some y -> Some(pick x y)
+        | Some bound, None
+        | None, Some bound -> Some bound
+        | None, None -> None
+    let i = { From = tighter max a.From b.From; To = tighter min a.To b.To }
+    match i.From, i.To with
+    | Some f, Some t when f > t -> None
+    | _ -> Some i
+
+let contains v i =
+    (i.From |> Option.forall (fun f -> f <= v)) && (i.To |> Option.forall (fun t -> v <= t))
+
+let transform i =
+    function
+    | Add x -> { From = i.From |> Option.map ((+) x); To = i.To |> Option.map ((+) x) }
+    | SubtractFrom x -> { From = i.To |> Option.map ((-) x); To = i.From |> Option.map ((-) x) }
+
+/// `Count` inputs map onto every value in `Range`
+type Piece = { Range: Interval; Count: int64 }
+
+/// sum overlapping pieces into a step function of disjoint pieces
+let normalize (pieces: Piece list) =
+    let edges =
+        pieces
+        |> List.collect (fun p ->
+            (p.Range.From, p.Count) :: (p.Range.To |> Option.map (fun t -> Some(t + 1L), -p.Count) |> Option.toList))
+        |> List.groupBy fst
+        |> List.map (fun (at, deltas) -> at, List.sumBy snd deltas)
+        |> List.sortBy fst // None (unbounded below) sorts first
+    let starts = edges |> List.map fst
+    let ends = (starts |> List.tail |> List.map (Option.map (fun next -> next - 1L))) @ [ None ]
+    let counts = edges |> List.scan (fun total (_, delta) -> total + delta) 0L |> List.tail
+    List.zip3 starts ends counts
+    |> List.filter (fun (_, _, count) -> count <> 0L)
+    |> List.map (fun (f, t, count) -> { Range = { From = f; To = t }; Count = count })
+
+let step pieces ((operation, condition): Instruction) =
+    [ for piece in pieces do
+          for r in region condition do
+              match intersect piece.Range r with
+              | Some i -> { piece with Range = transform i operation }
+              | None -> ()
+          for r in outside condition do
+              match intersect piece.Range r with
+              | Some i -> { piece with Range = i }
+              | None -> () ]
+    |> normalize
+
+let execute (program: Instruction list) =
+    List.fold step [ { Range = everything; Count = 1L } ] program
+
+let countAt v pieces =
+    pieces |> List.filter (_.Range >> contains v) |> List.sumBy _.Count
+
+let solve lines = execute (parse lines) |> countAt 2026L
 
 let run () =
     printf "Testing.."
-    test <@ parseLine "acc = acc + -3" = (Add -3L, Always) @>
-    test <@ parseLine "acc = 93 - acc" = (SubtractFrom 93L, Always) @>
-    test <@ parseLine "acc = acc + 10 if acc < 100" = (Add 10L, LessThan 100L) @>
-    test <@ parseLine "acc = 2109 - acc if acc > 1055" = (SubtractFrom 2109L, GreaterThan 1055L) @>
-    test <@ execute [ Add -3L, Always; SubtractFrom 93L, Always ] 11L = 85L @>
-    test <@ execute [ Add 10L, LessThan 100L; Add 10L, LessThan 100L ] 90L = 100L @>
-    test <@ execute [ Add 10L, GreaterThan 100L ] 100L = 100L @>
-    test <@ solve example = 3545L @>
+    let piece f t c = { Range = { From = f; To = t }; Count = c }
+    test <@ intersect { From = None; To = Some 5L } { From = Some 3L; To = None } = Some { From = Some 3L; To = Some 5L } @>
+    test <@ intersect { From = None; To = Some 2L } { From = Some 3L; To = None } = None @>
+    test <@ intersect everything everything = Some everything @>
+    test <@ transform { From = None; To = Some 5L } (SubtractFrom 10L) = { From = Some 5L; To = None } @>
+    test <@ normalize [ piece (Some 0L) (Some 9L) 1L; piece (Some 5L) (Some 14L) 1L ]
+                = [ piece (Some 0L) (Some 4L) 1L; piece (Some 5L) (Some 9L) 2L; piece (Some 10L) (Some 14L) 1L ] @>
+    test <@ normalize [ piece (Some 0L) (Some 4L) 1L; piece (Some 10L) (Some 14L) 1L ]
+                = [ piece (Some 0L) (Some 4L) 1L; piece (Some 10L) (Some 14L) 1L ] @>
+    test <@ normalize [ piece None (Some 9L) 1L; piece (Some 5L) None 1L ]
+                = [ piece None (Some 4L) 1L; piece (Some 5L) (Some 9L) 2L; piece (Some 10L) None 1L ] @>
+    let shifted = execute [ Add 10L, LessThan 100L ]
+    test <@ [ 50L; 105L; 115L ] |> List.map (fun v -> countAt v shifted) = [ 1L; 2L; 1L ] @>
+    test <@ execute [ SubtractFrom 93L, Always ] |> countAt 85L = 1L @>
+    test <@ solve example = 40L @>
     printfn "...done!"
 
 run ()

@@ -1,0 +1,544 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Day 11 – Sprawling Warehouse: explainer</title>
+<style>
+  :root { --bg:#0f0f23; --fg:#cccccc; --dim:#666; --ok:#00cc00; --bad:#ff4444; --accent:#ffff66; --mid:#c39bd3; --off:#5dade2; --keep:#3a3a55; }
+  body { background:var(--bg); color:var(--fg); font-family: "Source Code Pro", Consolas, monospace; max-width: 900px; margin: 2rem auto; padding: 0 1rem; line-height:1.5; }
+  h1, h2, h3 { color: var(--ok); font-weight: normal; }
+  h1 { text-shadow: 0 0 5px var(--ok); }
+  code { color: var(--accent); }
+  pre { background:#10101a; border:1px solid #222; padding:.5rem .8rem; overflow-x:auto; font-size:.85rem; }
+  pre code { color: var(--fg); }
+  .controls { display:flex; gap:1rem; align-items:center; flex-wrap:wrap; margin: 1rem 0; }
+  textarea, select, input[type=text] { background:#10101a; color:var(--fg); border:1px solid #333; padding:.3rem .5rem; font: inherit; }
+  input[type=text] { width: 11rem; }
+  textarea { width: 100%; height: 9rem; box-sizing: border-box; }
+  input[type=range] { flex:1; min-width: 160px; accent-color: var(--ok); }
+  button { background:#10101a; color:var(--ok); border:1px solid #333; font: inherit; padding:.2rem .7rem; cursor:pointer; }
+  button:hover { border-color: var(--ok); }
+  button.sel { border-color: var(--accent); color: var(--accent); }
+  ol li { margin-bottom: .4rem; }
+  details { border:1px solid #333; padding:.5rem 1rem; margin: 1rem 0; }
+  summary { cursor:pointer; color: var(--ok); }
+  details ul li { margin-bottom: .4rem; }
+  .error { color: var(--bad); }
+  .caption { min-height: 3em; }
+  .ok { color: var(--ok); } .bad { color: var(--bad); } .dim { color: var(--dim); } .hl { color: var(--accent); } .mid { color: var(--mid); } .off { color: var(--off); }
+  .legend span { display:inline-block; width:.8rem; height:.8rem; vertical-align:middle; margin: 0 .3rem 0 .8rem; }
+  svg.chart { background:#10101a; border:1px solid #222; width:100%; display:block; }
+  svg text { font-family: inherit; font-size: 11px; fill: var(--dim); }
+  .perf { width:100%; border-collapse: collapse; font-size:.9rem; }
+  .perf th { color: var(--dim); font-weight: normal; text-align:left; border-bottom:1px solid #333; padding:.3rem .4rem; }
+  .perf td { padding:.4rem; border-bottom:1px solid #1d1d2d; vertical-align:top; }
+  .perf td.num { text-align:right; white-space:nowrap; }
+  .program { font-size:.85rem; max-height: 16rem; overflow-y:auto; background:#10101a; border:1px solid #222; padding:.3rem 0; }
+  .program div { padding: 0 .8rem; white-space: pre; }
+  .program .now { background:#2a2a10; }
+  .program .skip { color: var(--dim); text-decoration: line-through; }
+  .program .ran { color: var(--ok); }
+  .program .acc { float:right; color: var(--dim); }
+</style>
+</head>
+<body>
+<h1>--- Day 11: Sprawling Warehouse ---</h1>
+
+<h2>The idea</h2>
+<ol>
+  <li><strong>Part 1 is a tiny interpreter.</strong> Parse each line into an <code>Operation</code>, either <code>acc + X</code> or <code>X − acc</code>, and a <code>Condition</code>, which is always, <code>&lt; Y</code> or <code>&gt; Y</code>. Then fold over the program, starting with <code>acc = 2026</code>.</li>
+  <li><strong>Part 2 flips the question around.</strong> Which inputs <code>x</code> give <code>f(x) = 2026</code>? Every instruction either shifts a value, which is slope +1, or mirrors it, which is slope −1. The conditions only decide <em>where</em> that happens. So <code>f</code> is a zigzag of line pieces with slope ±1, and each piece crosses the line <code>y = 2026</code> at most once. <strong>The answer is the number of pieces that hit 2026.</strong></li>
+  <li><strong>Brute force is hopeless.</strong> Inputs are unbounded and the constants are around 10¹⁴. You can't even list the solutions, because there are about 2.4·10¹⁴ of them.</li>
+  <li><strong>Running backwards from 2026 fails too.</strong> I tried it first. A value can come from two places: the condition held and the instruction ran, or it didn't and the value passed through unchanged. So the set of candidates doubles, and doubles again.</li>
+  <li><strong>Count, don't list.</strong> Run forward over <em>all integers at once</em>. Keep a step function that says, for every value <code>v</code>, how many inputs currently sit on <code>v</code>. It starts at 1 everywhere. Each instruction cuts the function at its condition boundary, shifts or mirrors the part where the condition holds, and stacks it on the part that stays put. At the end, the count at 2026 is the answer.</li>
+</ol>
+
+<details>
+  <summary>Learn more: what was fast enough</summary>
+  <table class="perf">
+    <tr><th>Attempt</th><th>Result</th><th>Why</th></tr>
+    <tr><td>Brute force over every integer</td><td class="num bad">never</td>
+      <td>The domain is unbounded. Even the ±10¹⁴ window around the constants is far too big.</td></tr>
+    <tr><td>Backwards from 2026 with a <code>Set&lt;int64&gt;</code> of preimages</td><td class="num bad">&gt; 240 s</td>
+      <td>I killed it. The final set would hold every solution, all 2.4·10¹⁴ of them.</td></tr>
+    <tr><td>Forward, with a step function of interval counts</td><td class="num ok">16 s</td>
+      <td>Mostly fsi startup. The real input never needs more than 114 pieces, and ends with 37.</td></tr>
+  </table>
+  <ul>
+    <li><strong>No magic numbers for infinity.</strong> An <code>Interval</code> has <code>From</code> and <code>To</code> bounds of type <code>int64 option</code>, and <code>None</code> means open-ended. A mirror swaps the bounds, so "everything below 5" becomes "everything above <code>x − 5</code>" with no special case.</li>
+    <li><strong>Normalizing</strong> turns overlapping pieces into a step function. Each piece becomes a <code>+count</code> edge at its start and a <code>−count</code> edge just past its end. Sum the edges in order and drop segments with count 0. This relies on F# sorting <code>None</code>, the unbounded lower end, before every <code>Some</code>.</li>
+    <li><strong>Why the pieces stay few.</strong> The moved part's breakpoints are just the old ones, shifted or mirrored. The only new ones are the condition boundary and its image, so each instruction adds at most two pieces. That's linear growth, and normalizing merges some pieces back together on top of that. The chart at the bottom shows it.</li>
+    <li><strong>This page</strong> mirrors the F# in JavaScript with <code>BigInt</code>. The sums go past 2⁵³, and plain JS numbers start rounding there.</li>
+  </ul>
+</details>
+
+<details>
+  <summary>The F# code</summary>
+<pre><code>// parse
+type Operation = Add of int64 | SubtractFrom of int64
+type Condition = Always | LessThan of int64 | GreaterThan of int64
+type Instruction = Operation * Condition
+
+// part 1: execute
+let step acc ((operation, condition): Instruction) =
+    if holds acc condition then apply acc operation else acc
+
+let execute (program: Instruction list) (acc: int64) = List.fold step acc program
+
+// part 2: execute over all integers at once
+/// None means unbounded in that direction
+type Interval = { From: int64 option; To: int64 option }
+
+/// `Count` inputs map onto every value in `Range`
+type Piece = { Range: Interval; Count: int64 }
+
+let transform i =
+    function
+    | Add x -&gt; { From = i.From |&gt; Option.map ((+) x); To = i.To |&gt; Option.map ((+) x) }
+    | SubtractFrom x -&gt; { From = i.To |&gt; Option.map ((-) x); To = i.From |&gt; Option.map ((-) x) }
+
+let step pieces ((operation, condition): Instruction) =
+    [ for piece in pieces do
+          for r in region condition do
+              match intersect piece.Range r with
+              | Some i -&gt; { piece with Range = transform i operation }
+              | None -&gt; ()
+          for r in outside condition do
+              match intersect piece.Range r with
+              | Some i -&gt; { piece with Range = i }
+              | None -&gt; () ]
+    |&gt; normalize
+
+let execute (program: Instruction list) =
+    List.fold step [ { Range = everything; Count = 1L } ] program
+
+let solve lines = execute (parse lines) |&gt; countAt 2026L</code></pre>
+</details>
+
+<h2>Try it</h2>
+<div class="controls">
+  <button id="loadExample">load the example</button>
+  <span class="dim">Or paste your own program. Everything runs in your browser.</span>
+</div>
+<textarea id="input" spellcheck="false"></textarea>
+<div class="controls">
+  <button id="apply">apply</button>
+  <span id="answers"></span>
+</div>
+<div id="inputError" class="error"></div>
+
+<h2>Part 1: run the program on 2026</h2>
+<div class="controls">
+  <button id="p1prev">◀</button>
+  <button id="p1play">▶ play</button>
+  <button id="p1next">▶|</button>
+  <span id="p1stepNo" class="dim"></span>
+  <input id="p1slider" type="range" min="0" value="0">
+</div>
+<div class="legend">
+  <span style="background:var(--ok)"></span>instruction ran
+  <span style="background:var(--dim)"></span>condition failed, skipped
+  <span style="border-top:2px dashed var(--bad);height:0"></span>condition threshold
+</div>
+<svg id="p1chart" class="chart" viewBox="0 0 860 260"></svg>
+<p id="p1caption" class="caption"></p>
+<div id="p1program" class="program"></div>
+
+<h2>Part 2 as a picture: where does f(x) hit 2026?</h2>
+<p>Each input <code>x</code> sits at the height of its output <code>f(x)</code>. All the line pieces have slope ±1. Each green dot on the yellow line is a location ID that produces item 2026.</p>
+<div class="controls">
+  x from <input id="fFrom" type="text"> to <input id="fTo" type="text">
+  <button id="fDraw">draw</button>
+  <span id="fHits"></span>
+</div>
+<svg id="fchart" class="chart" viewBox="0 0 860 300"></svg>
+<p class="dim">This only works for a window of inputs, because there are infinitely many. The next section counts all of them without drawing a single one.</p>
+
+<h2>Part 2: counting, one instruction at a time</h2>
+<p>The bars show <em>how many inputs currently sit on each value</em>. In the top chart, blue marks where the condition holds. That part moves. The bottom chart shows where it lands, stacked on the grey part that stayed put.</p>
+<div class="controls">
+  <button id="p2prev">◀</button>
+  <button id="p2play">▶ play</button>
+  <button id="p2next">▶|</button>
+  <span id="p2stepNo" class="dim"></span>
+  <input id="p2slider" type="range" min="1" value="1">
+</div>
+<div class="controls">
+  axis: <button id="axisSlots" class="sel">one slot per piece</button><button id="axisScale">to scale</button>
+  <span class="dim" id="axisHint">Slots give every piece the same width, so narrow pieces stay visible. The outer slots run to ±∞.</span>
+</div>
+<div class="controls" id="scaleRow" style="display:none">
+  view from <input id="wFrom" type="text"> to <input id="wTo" type="text">
+  <button id="wApply">zoom</button>
+  <button id="wAuto">auto</button>
+</div>
+<div class="legend">
+  <span style="background:var(--keep)"></span>stays put
+  <span style="background:var(--off)"></span>condition holds: moves
+  <span style="border-top:2px dashed var(--bad);height:0"></span>condition boundary
+  <span style="border-top:2px solid var(--accent);height:0"></span>2026
+</div>
+<p id="p2instr" class="hl"></p>
+<svg id="before" class="chart" viewBox="0 0 860 200"></svg>
+<p class="dim" style="text-align:center;margin:.3rem 0" id="p2arrow"></p>
+<svg id="after" class="chart" viewBox="0 0 860 200"></svg>
+<p id="p2caption" class="caption"></p>
+
+<h3>Why it stays small: number of pieces after each instruction</h3>
+<svg id="growth" class="chart" viewBox="0 0 860 180"></svg>
+<p class="dim">Compare that with the backwards approach, where every conditional instruction can double the set: 2ⁿ points after n instructions.</p>
+
+<script>
+  // ---------- model: mirrors part1.fsx / part2.fsx, with BigInt ----------
+  const EXAMPLE = `acc = acc + 48 if acc < 460
+acc = 1538 - acc
+acc = 2109 - acc if acc > 1055
+acc = acc + 513
+acc = acc + -8 if acc > 1554
+acc = 3937 - acc
+acc = 4773 - acc if acc > 2385
+acc = acc + 1 if acc > 2380
+acc = 4765 - acc if acc < 2382
+acc = acc + -1 if acc < 2384
+acc = 4769 - acc if acc < 2385
+acc = acc + -359`;
+  const ITEM = 2026n;
+
+  function parseLine(line, n) {
+    const m = line.match(/^acc = (?:acc \+ (-?\d+)|(-?\d+) - acc)(?: if acc ([<>]) (-?\d+))?$/);
+    if (!m) throw new Error(`line ${n + 1}: can't parse "${line}"`);
+    const op = m[1] !== undefined ? { kind: 'add', x: BigInt(m[1]) } : { kind: 'sub', x: BigInt(m[2]) };
+    const cond = !m[3] ? { kind: 'always' } : { kind: m[3] === '<' ? 'lt' : 'gt', y: BigInt(m[4]) };
+    return { op, cond, text: line };
+  }
+  const parse = text => text.replace(/\r/g, '').split('\n').map(l => l.trim()).filter(l => l).map(parseLine);
+
+  const holds = (acc, c) => c.kind === 'always' || (c.kind === 'lt' ? acc < c.y : acc > c.y);
+  const apply = (acc, o) => o.kind === 'add' ? acc + o.x : o.x - acc;
+  const run = (program, acc) => program.reduce((a, i) => holds(a, i.cond) ? apply(a, i.op) : a, acc);
+
+  function trace(program, acc) {
+    const steps = [{ acc, ran: null }];
+    for (const i of program) {
+      const ran = holds(acc, i.cond);
+      if (ran) acc = apply(acc, i.op);
+      steps.push({ acc, ran });
+    }
+    return steps;
+  }
+
+  // intervals: null bound = unbounded in that direction
+  const everything = { from: null, to: null };
+  const region = c => c.kind === 'always' ? [everything]
+    : c.kind === 'lt' ? [{ from: null, to: c.y - 1n }] : [{ from: c.y + 1n, to: null }];
+  const outside = c => c.kind === 'always' ? []
+    : c.kind === 'lt' ? [{ from: c.y, to: null }] : [{ from: null, to: c.y }];
+  const bmax = (a, b) => a === null ? b : b === null ? a : a > b ? a : b;
+  const bmin = (a, b) => a === null ? b : b === null ? a : a < b ? a : b;
+  function intersect(a, b) {
+    const i = { from: bmax(a.from, b.from), to: bmin(a.to, b.to) };
+    return i.from !== null && i.to !== null && i.from > i.to ? null : i;
+  }
+  const contains = (v, i) => (i.from === null || i.from <= v) && (i.to === null || v <= i.to);
+  const transform = (i, o) => o.kind === 'add'
+    ? { from: i.from === null ? null : i.from + o.x, to: i.to === null ? null : i.to + o.x }
+    : { from: i.to === null ? null : o.x - i.to, to: i.from === null ? null : o.x - i.from };
+
+  function normalize(pieces) {
+    const deltas = new Map(); // key: start as string, 'null' = unbounded below
+    const add = (at, d) => { const k = String(at); deltas.set(k, (deltas.get(k) ?? 0n) + d); };
+    for (const p of pieces) {
+      add(p.range.from, p.count);
+      if (p.range.to !== null) add(p.range.to + 1n, -p.count);
+    }
+    const edges = [...deltas].map(([k, d]) => [k === 'null' ? null : BigInt(k), d])
+      .sort(([a], [b]) => a === null ? -1 : b === null ? 1 : a < b ? -1 : a > b ? 1 : 0);
+    const out = []; let total = 0n;
+    edges.forEach(([at, d], n) => {
+      total += d;
+      const to = n + 1 < edges.length ? edges[n + 1][0] - 1n : null;
+      if (total !== 0n) out.push({ range: { from: at, to }, count: total });
+    });
+    return out;
+  }
+
+  const clipAll = (pieces, regions) => pieces.flatMap(p =>
+    regions.map(r => intersect(p.range, r)).filter(i => i).map(range => ({ range, count: p.count })));
+
+  // one instruction, with the intermediate parts kept for drawing
+  function step(pieces, ins) {
+    const moving = clipAll(pieces, region(ins.cond));
+    const staying = clipAll(pieces, outside(ins.cond));
+    const moved = moving.map(p => ({ range: transform(p.range, ins.op), count: p.count }));
+    return { moving, staying, moved, result: normalize([...moved, ...staying]) };
+  }
+
+  function execute(program) {
+    const states = [{ result: [{ range: everything, count: 1n }] }];
+    for (const ins of program) states.push(step(states.at(-1).result, ins));
+    return states;
+  }
+  const countAt = (v, pieces) => pieces.filter(p => contains(v, p.range)).reduce((s, p) => s + p.count, 0n);
+
+  const part1 = program => run(program, ITEM);
+  const part2 = program => countAt(ITEM, execute(program).at(-1).result);
+
+  // ---------- view ----------
+  if (typeof document !== 'undefined') {
+    const $ = id => document.getElementById(id);
+    const NS = 'http://www.w3.org/2000/svg';
+    const W = 860, PAD_L = 70, PAD_R = 15;
+    const fmt = v => v === null ? '∞' : v.toLocaleString('en-US');
+    const big = n => BigInt(n.trim().replace(/[_,\s]/g, ''));
+    function el(svg, name, attrs, text) {
+      const e = document.createElementNS(NS, name);
+      for (const k in attrs) e.setAttribute(k, attrs[k]);
+      if (text !== undefined) e.textContent = text;
+      svg.appendChild(e); return e;
+    }
+    const clear = svg => { while (svg.firstChild) svg.removeChild(svg.firstChild); };
+    const condText = c => c.kind === 'always' ? '' : ` if acc ${c.kind === 'lt' ? '<' : '>'} ${fmt(c.y)}`;
+
+    const state = { program: [], trace: [], states: [], p1: 0, p2: 1, win: null, scale: false, autoWin: true, timers: {} };
+
+    // --- part 1 ---
+    function drawP1() {
+      const svg = $('p1chart'); clear(svg);
+      const H = 260, top = 15, bottom = H - 25, t = state.trace, n = t.length - 1;
+      const vals = t.map(s => Number(s.acc));
+      const ins = state.program[state.p1 - 1];
+      if (ins && ins.cond.kind !== 'always') vals.push(Number(ins.cond.y));
+      let lo = Math.min(...vals), hi = Math.max(...vals); if (lo === hi) { lo -= 1; hi += 1; }
+      const X = i => PAD_L + (W - PAD_L - PAD_R) * i / Math.max(n, 1);
+      const Y = v => bottom - (bottom - top) * (v - lo) / (hi - lo);
+      [lo, (lo + hi) / 2, hi].forEach(v => el(svg, 'text', { x: PAD_L - 6, y: Y(v) + 4, 'text-anchor': 'end' }, Math.round(v).toLocaleString('en-US')));
+      el(svg, 'text', { x: PAD_L, y: H - 6 }, 'instruction →');
+      if (ins && ins.cond.kind !== 'always')
+        el(svg, 'line', { x1: PAD_L, x2: W - PAD_R, y1: Y(Number(ins.cond.y)), y2: Y(Number(ins.cond.y)), stroke: 'var(--bad)', 'stroke-dasharray': '5 4' });
+      for (let i = 1; i <= n; i++) {
+        const done = i <= state.p1;
+        el(svg, 'line', { x1: X(i - 1), y1: Y(vals[i - 1]), x2: X(i), y2: Y(vals[i]),
+          stroke: !done ? '#2a2a3a' : t[i].ran ? 'var(--ok)' : 'var(--dim)', 'stroke-width': 2 });
+      }
+      t.forEach((s, i) => el(svg, 'circle', { cx: X(i), cy: Y(vals[i]), r: i === state.p1 ? 6 : 3,
+        fill: i > state.p1 ? '#2a2a3a' : i === state.p1 ? 'var(--accent)' : s.ran === false ? 'var(--dim)' : 'var(--ok)' }));
+
+      const s = t[state.p1];
+      $('p1stepNo').textContent = `${state.p1} / ${n}`;
+      $('p1slider').value = state.p1;
+      $('p1caption').innerHTML = state.p1 === 0
+        ? `Start: <span class="hl">acc = ${fmt(ITEM)}</span>.`
+        : `<code>${ins.text}</code>: acc was ${fmt(t[state.p1 - 1].acc)}, ` +
+          (s.ran ? `the instruction <span class="ok">ran</span>` : `the condition <span class="bad">failed</span>, so nothing happened`) +
+          `. acc is now <span class="hl">${fmt(s.acc)}</span>.` + (state.p1 === n ? ` That's the location ID.` : '');
+      const prog = $('p1program');
+      [...prog.children].forEach((d, i) => {
+        d.className = i + 1 === state.p1 ? 'now ' : '';
+        if (i < state.p1) d.className += t[i + 1].ran ? 'ran' : 'skip';
+      });
+      prog.children[Math.max(state.p1 - 1, 0)]?.scrollIntoView({ block: 'nearest' });
+    }
+
+    // --- f(x) picture ---
+    function drawF() {
+      const svg = $('fchart'); clear(svg);
+      let from, to;
+      try { from = big($('fFrom').value); to = big($('fTo').value); } catch { $('fHits').innerHTML = '<span class="error">not a number</span>'; return; }
+      if (to < from) [from, to] = [to, from];
+      const span = to - from;
+      const stride = span > 1500n ? span / 1500n + 1n : 1n; // at most ~1500 samples
+      const pts = [];
+      for (let x = from; x <= to; x += stride) pts.push([x, run(state.program, x)]);
+      const H = 300, top = 15, bottom = H - 25;
+      // a tight y range around 2026 makes the small zigzags near the target visible
+      const half = Math.max(Number(span) / 16, 8), lo = Number(ITEM) - half, hi = Number(ITEM) + half;
+      el(el(svg, 'clipPath', { id: 'fclip' }), 'rect', { x: PAD_L, y: top, width: W - PAD_L - PAD_R, height: bottom - top });
+      const plot = el(svg, 'g', { 'clip-path': 'url(#fclip)' });
+      const X = x => PAD_L + (W - PAD_L - PAD_R) * Number(x - from) / Math.max(Number(span), 1);
+      const Y = v => bottom - (bottom - top) * (Number(v) - lo) / (hi - lo);
+      el(plot, 'line', { x1: PAD_L, x2: W - PAD_R, y1: Y(ITEM), y2: Y(ITEM), stroke: 'var(--accent)', 'stroke-width': 1.5 });
+      el(svg, 'text', { x: PAD_L - 6, y: Y(ITEM) + 4, 'text-anchor': 'end', fill: 'var(--accent)' }, '2026');
+      [lo, hi].forEach(v => el(svg, 'text', { x: PAD_L - 6, y: Y(v) + 4, 'text-anchor': 'end' }, Math.round(v).toLocaleString('en-US')));
+      el(svg, 'text', { x: PAD_L - 6, y: top + 22, 'text-anchor': 'end' }, 'f(x) ↑');
+      el(svg, 'text', { x: PAD_L, y: H - 6 }, fmt(from));
+      el(svg, 'text', { x: W - PAD_R, y: H - 6, 'text-anchor': 'end' }, fmt(to));
+      el(svg, 'text', { x: (W + PAD_L) / 2, y: H - 6, 'text-anchor': 'middle' }, 'input x →');
+      // connect neighbouring samples that lie on the same slope ±1 piece
+      for (let i = 1; i < pts.length; i++) {
+        const dx = pts[i][0] - pts[i - 1][0], dy = pts[i][1] - pts[i - 1][1];
+        if (dy === dx || dy === -dx)
+          el(plot, 'line', { x1: X(pts[i - 1][0]), y1: Y(pts[i - 1][1]), x2: X(pts[i][0]), y2: Y(pts[i][1]), stroke: 'var(--off)', 'stroke-width': 1.5 });
+      }
+      let hits = 0;
+      pts.forEach(([x, y]) => {
+        const hit = y === ITEM; if (hit) hits++;
+        if (hit || stride === 1n && pts.length <= 400)
+          el(plot, 'circle', { cx: X(x), cy: Y(y), r: hit ? 3.5 : 1.5, fill: hit ? 'var(--ok)' : 'var(--off)' });
+      });
+      $('fHits').innerHTML = stride === 1n
+        ? `<span class="ok">${hits}</span> inputs in this window produce 2026`
+        : `<span class="dim">sampling every ${fmt(stride)}th input: zoom in to see every hit</span>`;
+    }
+
+    // --- part 2: step function charts ---
+    function breakpoints(pieces) {
+      return pieces.flatMap(p => [p.range.from, p.range.to === null ? null : p.range.to + 1n]).filter(v => v !== null);
+    }
+    const cmp = (a, b) => a < b ? -1 : a > b ? 1 : 0;
+
+    // to scale: zoom to the finite breakpoints of this step, the condition boundary and 2026
+    function autoWindow(cuts) {
+      const lo = cuts[0], hi = cuts.at(-1), pad = (hi - lo) / 20n + 2n;
+      state.win = { from: lo - pad, to: hi + pad };
+      $('wFrom').value = state.win.from; $('wTo').value = state.win.to;
+    }
+
+    // an axis maps a value to an x position and lists the segments to draw
+    function slotAxis(cuts) {
+      const slot = (W - PAD_L - PAD_R) / (cuts.length + 1);
+      const segments = [[null, cuts[0]], ...cuts.map((c, i) => [c, cuts[i + 1] ?? null])]
+        .map(([a, b], i) => ({ at: a ?? b - 1n, x0: PAD_L + i * slot, x1: PAD_L + (i + 1) * slot }));
+      const X = v => { // every cut sits on a slot border
+        const i = cuts.findIndex(c => c > v);
+        const n = i < 0 ? cuts.length : i;
+        if (n === 0 || n === cuts.length) return PAD_L + (n + .5) * slot;
+        return PAD_L + n * slot + slot * Number(v - cuts[n - 1]) / Number(cuts[n] - cuts[n - 1]);
+      };
+      const labels = cuts.length <= 24 ? cuts.map((c, i) => ({ x: PAD_L + (i + 1) * slot, text: fmt(c) })) : [];
+      return { X, segments, labels, ends: ['−∞', '+∞'] };
+    }
+    function scaleAxis({ from, to }, cuts) {
+      const span = Number(to - from + 1n), X = v => PAD_L + (W - PAD_L - PAD_R) * Number(v - from) / span;
+      const inside = [from, ...cuts.filter(c => c > from && c <= to), to + 1n];
+      const segments = inside.slice(0, -1).map((a, i) => ({ at: a, x0: X(a), x1: X(inside[i + 1]) }));
+      return { X, segments, labels: [], ends: [fmt(from), fmt(to)], from, to };
+    }
+
+    // layers: [{ pieces, color }], stacked bottom to top
+    function stackChart(svg, axis, layers, markers, maxCount) {
+      clear(svg);
+      const H = 200, top = 14, bottom = H - 30;
+      const Y = c => bottom - (bottom - top) * Number(c) / Number(maxCount);
+      for (const seg of axis.segments) {
+        let base = 0n;
+        for (const l of layers) {
+          const c = countAt(seg.at, l.pieces);
+          if (c > 0n) el(svg, 'rect', { x: seg.x0, width: Math.max(seg.x1 - seg.x0 - (axis.labels.length ? 1 : 0), 0.8), y: Y(base + c), height: Y(base) - Y(base + c), fill: l.color });
+          base += c;
+        }
+      }
+      el(svg, 'line', { x1: PAD_L, x2: W - PAD_R, y1: bottom, y2: bottom, stroke: '#333' });
+      const short = c => c < 1000000n ? fmt(c) : Number(c).toExponential(1);
+      [0n, maxCount].forEach(c => el(svg, 'text', { x: PAD_L - 6, y: Y(c) + 4, 'text-anchor': 'end' }, short(c)));
+      el(svg, 'text', { x: PAD_L, y: H - 5 }, axis.ends[0]);
+      el(svg, 'text', { x: W - PAD_R, y: H - 5, 'text-anchor': 'end' }, axis.ends[1]);
+      axis.labels.forEach(l => el(svg, 'text', { x: l.x, y: bottom + 12, 'text-anchor': 'middle', 'font-size': 9 }, l.text));
+      for (const m of markers) {
+        if (axis.from !== undefined && (m.at < axis.from || m.at > axis.to)) continue;
+        const x = axis.X(m.at);
+        el(svg, 'line', { x1: x, x2: x, y1: top - 4, y2: bottom, stroke: m.color, 'stroke-width': 1.5, 'stroke-dasharray': m.dash ?? '' });
+        el(svg, 'text', { x: x + 3, y: top + 6, fill: m.color }, m.label);
+      }
+    }
+
+    function drawP2() {
+      const k = state.p2, s = state.states[k], ins = state.program[k - 1], prev = state.states[k - 1].result;
+      const maxCount = [prev, s.result].flatMap(ps => ps.map(p => p.count)).reduce((a, b) => a > b ? a : b, 1n);
+      const boundaryAt = ins.cond.kind === 'always' ? null : ins.cond.kind === 'lt' ? ins.cond.y : ins.cond.y + 1n;
+      const boundary = boundaryAt === null ? [] :
+        [{ at: boundaryAt, color: 'var(--bad)', dash: '5 4', label: `${ins.cond.kind === 'lt' ? '<' : '>'} ${fmt(ins.cond.y)}` }];
+      const target = { at: ITEM, color: 'var(--accent)', label: '2026' };
+      // one shared axis for both charts, so the eye can follow values from top to bottom
+      const cuts = [...new Set([ITEM, ...(boundaryAt === null ? [] : [boundaryAt]),
+        ...[s.staying, s.moving, s.moved].flatMap(breakpoints)])].sort(cmp);
+      if (state.scale && state.autoWin) autoWindow(cuts);
+      const axis = state.scale ? scaleAxis(state.win, cuts) : slotAxis(cuts);
+      stackChart($('before'), axis, [{ pieces: s.staying, color: 'var(--keep)' }, { pieces: s.moving, color: 'var(--off)' }], [...boundary, target], maxCount);
+      stackChart($('after'), axis, [{ pieces: s.staying, color: 'var(--keep)' }, { pieces: s.moved, color: 'var(--off)' }], [target], maxCount);
+
+      $('p2stepNo').textContent = `${k} / ${state.program.length}`;
+      $('p2slider').value = k;
+      $('p2instr').textContent = `${k}: ${ins.text}`;
+      const what = ins.op.kind === 'add'
+        ? `shift by ${ins.op.x >= 0n ? '+' : ''}${fmt(ins.op.x)}`
+        : `mirror: v ↦ ${fmt(ins.op.x)} − v (flips around ${(Number(ins.op.x) / 2).toLocaleString('en-US')})`;
+      $('p2arrow').textContent = `▼ coloured part: ${what} ▼`;
+      const at = countAt(ITEM, s.result);
+      $('p2caption').innerHTML = `${s.result.length} pieces after this instruction. ` +
+        `Inputs currently sitting on 2026: <span class="hl">${fmt(at)}</span>` +
+        (k === state.program.length ? ` ← the answer.` : '.');
+      $('scaleRow').style.display = state.scale ? '' : 'none';
+      $('axisSlots').className = state.scale ? '' : 'sel';
+      $('axisScale').className = state.scale ? 'sel' : '';
+      drawGrowth();
+    }
+
+    function drawGrowth() {
+      const svg = $('growth'); clear(svg);
+      const H = 180, top = 10, bottom = H - 22, counts = state.states.map(s => s.result.length), n = counts.length;
+      const max = Math.max(...counts);
+      const bw = (W - PAD_L - PAD_R) / n;
+      const Y = c => bottom - (bottom - top) * c / max;
+      counts.forEach((c, i) => el(svg, 'rect', { x: PAD_L + i * bw, width: Math.max(bw - 1, 0.6), y: Y(c), height: bottom - Y(c),
+        fill: i === state.p2 ? 'var(--accent)' : i < state.p2 ? 'var(--ok)' : '#2a2a3a' }));
+      [0, max].forEach(c => el(svg, 'text', { x: PAD_L - 6, y: Y(c) + 4, 'text-anchor': 'end' }, c));
+      el(svg, 'text', { x: PAD_L, y: H - 5 }, 'instruction →');
+    }
+
+    // --- wiring ---
+    function player(key, get, set, max, draw, min) {
+      const btn = $(`${key}play`);
+      const stop = () => { clearInterval(state.timers[key]); state.timers[key] = null; btn.textContent = '▶ play'; };
+      btn.onclick = () => {
+        if (state.timers[key]) return stop();
+        if (get() >= max()) set(min);
+        btn.textContent = '⏸ pause';
+        state.timers[key] = setInterval(() => { if (get() >= max()) return stop(); set(get() + 1); draw(); }, 350);
+      };
+      $(`${key}prev`).onclick = () => { stop(); set(Math.max(min, get() - 1)); draw(); };
+      $(`${key}next`).onclick = () => { stop(); set(Math.min(max(), get() + 1)); draw(); };
+      $(`${key}slider`).oninput = e => { stop(); set(+e.target.value); draw(); };
+      return stop;
+    }
+    const stop1 = player('p1', () => state.p1, v => state.p1 = v, () => state.program.length, drawP1, 0);
+    const stop2 = player('p2', () => state.p2, v => state.p2 = v, () => state.program.length, drawP2, 1);
+
+    function load(text, fWindow) {
+      $('inputError').textContent = '';
+      try {
+        const program = parse(text);
+        if (!program.length) throw new Error('empty program');
+        stop1(); stop2();
+        $('input').value = text;
+        Object.assign(state, { program, trace: trace(program, ITEM), states: execute(program), p1: 0, p2: 1 });
+        $('answers').innerHTML = `part 1: <span class="hl">${fmt(part1(program))}</span> · part 2: <span class="hl">${fmt(part2(program))}</span>`;
+        $('p1slider').max = program.length; $('p2slider').max = program.length;
+        $('p1program').innerHTML = '';
+        program.forEach((ins, i) => {
+          const d = document.createElement('div');
+          d.innerHTML = `${String(i + 1).padStart(3)}  ${ins.text}<span class="acc">→ ${fmt(state.trace[i + 1].acc)}</span>`;
+          $('p1program').appendChild(d);
+        });
+        [$('fFrom').value, $('fTo').value] = fWindow;
+        state.autoWin = true;
+        drawP1(); drawF(); drawP2();
+      } catch (e) { $('inputError').textContent = e.message; }
+    }
+
+    $('fDraw').onclick = drawF;
+    $('wApply').onclick = () => {
+      try { state.win = { from: big($('wFrom').value), to: big($('wTo').value) }; if (state.win.to <= state.win.from) throw 0; state.autoWin = false; drawP2(); }
+      catch { $('inputError').textContent = 'view: enter two numbers, from < to'; }
+    };
+    $('wAuto').onclick = () => { state.autoWin = true; drawP2(); };
+    $('axisSlots').onclick = () => { state.scale = false; drawP2(); };
+    $('axisScale').onclick = () => { state.scale = true; drawP2(); };
+    $('apply').onclick = () => load($('input').value, [-1000000, 1000000]);
+    $('loadExample').onclick = () => load(EXAMPLE, [380, 540]);
+    load(EXAMPLE, [380, 540]);
+  }
+
+  if (typeof module !== 'undefined') module.exports = { parse, part1, part2, execute, normalize, EXAMPLE };
+</script>
+</body>
+</html>
