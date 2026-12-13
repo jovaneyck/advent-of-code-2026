@@ -2,119 +2,194 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Day 5 – Rhythmic Factory: explainer</title>
 <style>
-  :root { --bg:#0f0f23; --fg:#cccccc; --dim:#666; --ok:#00cc00; --bad:#ff4444; --accent:#ffff66; }
-  body { background:var(--bg); color:var(--fg); font-family: "Source Code Pro", Consolas, monospace; max-width: 860px; margin: 2rem auto; padding: 0 1rem; line-height:1.5; }
-  h1, h2, h3 { color: var(--ok); font-weight: normal; }
-  h1 { text-shadow: 0 0 5px var(--ok); }
+  :root { --bg:#0f0f23; --fg:#cccccc; --dim:#666; --ok:#00cc00; --bad:#ff5555; --accent:#ffff66; --gold:#ffd700; --panel:#10101a; --line:#222; }
+  * { box-sizing: border-box; }
+  body { background: var(--bg); color: var(--fg); font-family: "Source Code Pro", Consolas, monospace; max-width: 900px; margin: 0 auto; padding: 0 1rem 5rem; line-height: 1.55; overflow-x: hidden; }
+  #stars, #fx { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; }
+  #stars { z-index: -1; } #fx { z-index: 50; }
+  h1, h2, h3 { font-weight: normal; }
+  h2 { color: var(--ok); text-shadow: 0 0 6px rgba(0,204,0,.6); margin-top: 3rem; }
+  h2 .num { color: var(--gold); text-shadow: 0 0 8px var(--gold); margin-right: .4rem; }
   code { color: var(--accent); }
-  .controls { display:flex; gap:1rem; align-items:center; flex-wrap:wrap; margin: 1rem 0; }
-  input[type=text] { background:#10101a; color:var(--fg); border:1px solid #333; padding:.3rem .5rem; font: inherit; width: 100%; box-sizing: border-box; }
-  button { background:#10101a; color:var(--ok); border:1px solid #333; font: inherit; padding:.2rem .7rem; cursor:pointer; }
-  button:hover { border-color: var(--ok); }
-  button:disabled { color: var(--dim); cursor: default; border-color:#222; }
-  ol li { margin-bottom: .4rem; }
-  details { border:1px solid #333; padding:.5rem 1rem; margin: 1rem 0; }
-  summary { cursor:pointer; color: var(--ok); }
-  details ul li { margin-bottom: .4rem; }
+  pre { background: var(--panel); border: 1px solid var(--line); padding: .7rem 1rem; overflow-x: auto; font-size: .82rem; border-radius: 6px; }
+  pre code { color: var(--fg); } pre .kw { color: #ff79c6; } pre .cm { color: #6272a4; }
+  .hero { text-align: center; padding: 4rem 0 1rem; }
+  .hero .pre { color: var(--dim); letter-spacing: .3em; font-size: .85rem; }
+  .hero h1 { color: var(--ok); text-shadow: 0 0 8px var(--ok); font-size: clamp(1.6rem, 4.5vw, 2.6rem); margin: .5rem 0 1rem; }
+  .hero .tag { max-width: 640px; margin: 0 auto; }
+  .reveal { opacity: 0; transform: translateY(24px); transition: opacity .7s ease, transform .7s ease; }
+  .reveal.visible { opacity: 1; transform: none; }
+  .card { background: rgba(16,16,26,.85); border: 1px solid var(--line); border-radius: 10px; padding: 1rem 1.2rem; margin: 1rem 0; box-shadow: 0 0 30px rgba(0,0,0,.4); }
+  .controls { display: flex; gap: .6rem; align-items: center; flex-wrap: wrap; margin: .8rem 0; justify-content: center; }
+  button { background: var(--panel); color: var(--ok); border: 1px solid #333; font: inherit; padding: .3rem .9rem; cursor: pointer; border-radius: 5px; transition: all .2s; }
+  button:hover:not(:disabled) { border-color: var(--gold); color: var(--gold); box-shadow: 0 0 12px rgba(255,215,0,.3); }
+  button:disabled { color: var(--dim); cursor: default; border-color: #222; }
+  input[type=text] { background: var(--panel); color: var(--fg); border: 1px solid #333; border-radius: 6px; padding: .4rem .6rem; font: inherit; width: 100%; }
+  .big { font-size: 1.15rem; color: var(--gold); text-shadow: 0 0 8px rgba(255,215,0,.6); }
+  .caption { text-align: center; min-height: 1.6em; }
   .error { color: var(--bad); }
-  .caption { min-height: 3em; }
-  .verdict { font-size: 1.1rem; color: var(--ok); }
+  .dim { color: var(--dim); }
+  details { border: 1px solid #333; border-radius: 8px; padding: .5rem 1rem; margin: 1rem 0; background: rgba(16,16,26,.8); }
+  summary { cursor: pointer; color: var(--ok); }
+  ul li, ol li { margin-bottom: .45rem; }
+  .legend { text-align: center; font-size: .82rem; }
+  .legend span.sw { display: inline-block; width: .8rem; height: .8rem; border-radius: 2px; vertical-align: middle; margin: 0 .3rem 0 .9rem; }
+  .verdict { text-align: center; font-size: 1.1rem; }
+  .verdict .ans { color: var(--gold); text-shadow: 0 0 10px rgba(255,215,0,.6); }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } .reveal { opacity: 1; transform: none; } }
 
-  .microwave { display:flex; gap:1.5rem; align-items:flex-start; flex-wrap:wrap; border:1px solid #333; padding:1rem; background:#10101a; }
-  .screen { font-size:2.6rem; color:var(--ok); text-shadow:0 0 8px var(--ok); background:#050510; border:2px solid #222; padding:.2rem .8rem; min-width:7ch; text-align:right; letter-spacing:.1em; }
-  .screen.blocked { color:var(--bad); text-shadow:0 0 8px var(--bad); }
-  .pad { display:flex; flex-wrap:wrap; gap:.4rem; max-width: 420px; }
-  .pad button { min-width:4.5rem; padding:.5rem; }
-  .side { flex:1; min-width: 220px; }
-  .history { color:var(--dim); word-break: break-all; min-height: 1.5em; }
-  .history b { color:var(--accent); font-weight:normal; }
+  /* microwave */
+  .microwave { display: flex; gap: 1.5rem; align-items: flex-start; flex-wrap: wrap; justify-content: center; }
+  .screen { font-size: 2.8rem; color: var(--ok); text-shadow: 0 0 10px var(--ok); background: #050510; border: 2px solid #262640; border-radius: 8px; padding: .2rem .9rem; min-width: 7ch; text-align: right; letter-spacing: .1em; font-variant-numeric: tabular-nums; }
+  .screen.flash { animation: flash .35s ease; }
+  .screen.blocked { color: var(--bad); text-shadow: 0 0 10px var(--bad); animation: shake .35s; }
+  @keyframes flash { 0% { filter: brightness(2.2); transform: scale(1.04); } 100% { filter: none; transform: none; } }
+  @keyframes shake { 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }
+  .pad { display: grid; grid-template-columns: repeat(3, 5rem); gap: .45rem; }
+  .pad button { padding: .55rem .3rem; }
+  .pad button.hit { border-color: var(--gold); color: var(--gold); box-shadow: 0 0 14px rgba(255,215,0,.6); }
+  .side { flex: 1; min-width: 230px; max-width: 360px; }
+  .history { color: var(--dim); word-break: break-all; min-height: 1.5em; font-size: .9rem; }
+  .history b { color: var(--accent); font-weight: normal; }
+  label { font-size: .85rem; color: var(--dim); }
 
-  .layer { margin:.4rem 0; }
-  .layer .label { color:var(--dim); display:inline-block; width:7.5rem; }
-  .chip { display:inline-block; margin:.15rem; padding:0 .4rem; border:1px solid #333; cursor:pointer; }
-  .chip:hover, .chip.sel { border-color:var(--accent); color:var(--accent); }
+  /* order matters */
+  .orders { display: flex; gap: 1rem; justify-content: center; flex-wrap: wrap; }
+  .order { background: #0a0a16; border: 1px solid #262640; border-radius: 8px; padding: .5rem 1rem; text-align: center; min-width: 14rem; }
+  .order .seq { font-size: .95rem; letter-spacing: .02em; }
+  .order .seq span { display: inline-block; transition: color .3s, text-shadow .3s; }
+  .order .seq span.now { color: var(--gold); text-shadow: 0 0 8px var(--gold); }
+  .order .val { font-size: 1.6rem; color: var(--ok); text-shadow: 0 0 8px var(--ok); font-variant-numeric: tabular-nums; }
 
-  canvas { display:block; width:100%; max-width:600px; image-rendering: pixelated; border:1px solid #222; background:#10101a; }
-  .legend span { display:inline-block; width:.8rem; height:.8rem; vertical-align:middle; margin: 0 .3rem 0 .8rem; }
+  /* part 1 layers */
+  .layer { margin: .45rem 0; display: flex; gap: .4rem; align-items: baseline; }
+  .layer .label { color: var(--dim); flex: none; width: 6.5rem; font-size: .85rem; }
+  .layer .chips { display: flex; flex-wrap: wrap; gap: 3px; }
+  .chip { display: inline-block; padding: 0 .35rem; border: 1px solid #333; border-radius: 4px; cursor: pointer; font-size: .82rem; font-variant-numeric: tabular-nums;
+    opacity: 0; transform: scale(.6); transition: opacity .3s, transform .3s, border-color .2s, color .2s, box-shadow .2s; }
+  .chip.in { opacity: 1; transform: none; }
+  .chip.path { border-color: var(--gold); color: var(--gold); box-shadow: 0 0 8px rgba(255,215,0,.5); }
+  .chip.sel { background: rgba(255,215,0,.15); }
+
+  canvas.flood { display: block; margin: 0 auto; image-rendering: pixelated; border: 1px solid #262640; border-radius: 6px; background: #0a0a16; max-width: 100%; height: auto; cursor: crosshair; }
 </style>
 </head>
 <body>
-<h1>--- Day 5: Rhythmic Factory ---</h1>
+<canvas id="stars"></canvas>
+<canvas id="fx"></canvas>
 
-<h2>The idea</h2>
-<ol>
-  <li><code>parse</code> each <code>[label]</code> into a <code>Command</code>: <code>Append</code>, <code>Multiply</code>, <code>Divide</code>, <code>Replace</code>, <code>Oct</code> or <code>Backspace</code>.</li>
-  <li><code>apply</code> works on the digit string where the puzzle talks about digits: appending to <code>"0"</code> and parsing gives <code>A</code> for free, and <code>Backspace</code> is just <code>value / 10</code>.</li>
-  <li><strong>Part 1</strong>: try every sequence of <em>exactly</em> three presses, take the distinct results and sum them.</li>
-  <li><strong>Part 2</strong>: <code>safeApply</code> ignores any press that goes over 9999, so there are at most 10,000 values. <code>explore</code> keeps pressing every button on the newest values (the frontier) until no new value turns up.</li>
-</ol>
+<section class="hero">
+  <div class="pre">ADVENT OF CODE 2026 · DAY 5</div>
+  <h1>--- Day 5: Rhythmic Factory ---</h1>
+  <p class="tag">A microwave with strange buttons: append a digit, multiply, divide, replace digits, read as octal, backspace. Starting from <code>0</code>, which numbers can you get it to show?</p>
+</section>
 
-<details>
-  <summary>Learn more: the math behind it</summary>
-  <ul>
-    <li><strong>State-space graph</strong>: every display value is a vertex and every button press is a directed edge. Part 1 asks for the vertices within distance 3 of <code>0</code> (a <em>ball</em> of radius 3). Part 2 asks for everything <em>reachable</em> from <code>0</code>.</li>
-    <li><strong>Breadth-first search</strong>: <code>explore</code> is BFS that only keeps the frontier. Each value is expanded once, so the work is <code>O(V·B)</code>: at most 10,000 values × the number of buttons. BFS also finds the <em>fewest</em> presses for each value. The paths shown below come from that.</li>
-    <li><strong>Least fixed point</strong>: the reachable set is the smallest set that contains <code>0</code> and is closed under every button. Adding the frontier until nothing changes is Kleene iteration. It must stop because the set only grows and can't exceed 10,000 values. Without the cap, <code>[9]</code> alone would go on forever.</li>
-    <li><strong>Transformation monoid</strong>: each button is a function <code>ℕ → ℕ</code>. Sequences of presses are compositions of these functions, and the reachable set is the orbit of <code>0</code>. The functions don't commute (<code>[9][*9] = 81</code> but <code>[*9][9] = 9</code>), so the order of presses matters.</li>
-    <li><strong>Why padding works</strong>: <code>0</code> is a <em>fixed point</em> of <code>×A</code>, <code>÷A</code> and backspace. Any shorter sequence can be padded at the start with one of them. Part 1's "exactly three" trick relies on the buttons including at least one of those. A set like <code>[9] [oct]</code> would need a real depth-limited search.</li>
-    <li><strong><code>[oct]</code></strong> reads the base-8 digits as a decimal number. It's not linear, and it grows the value: an <code>n</code>-digit octal number becomes roughly <code>(10/8)<sup>n</sup></code> times bigger.</li>
-  </ul>
-</details>
-
-<h2>Try it</h2>
-<div class="controls">
-  Examples:
-  <button data-ex="[9] [*9] [/2] [1->9] [oct] [bksp]">puzzle example</button>
-  <button data-ex="[1] [*2] [bksp]">[1] [*2] [bksp]</button>
-  <button data-ex="[7] [oct] [/3] [0->5]">[7] [oct] [/3] [0->5]</button>
-</div>
-<input id="buttons" type="text" spellcheck="false">
-<div id="inputError" class="error"></div>
-
-<h3>The fancy microwave</h3>
-<div class="microwave">
-  <div>
-    <div id="screen" class="screen">0</div>
+<section class="reveal">
+  <h2><span class="num">1.</span>Meet the microwave</h2>
+  <p><code>parse</code> turns each <code>[label]</code> into a <code>Command</code>: <code>Append</code>, <code>Multiply</code>, <code>Divide</code>, <code>Replace</code>, <code>Oct</code> or <code>Backspace</code>. <code>apply</code> works on the digit string wherever the puzzle talks about digits: appending to <code>"0"</code> and parsing gives the digit for free, and backspace is just <code>value / 10</code>. Press some buttons:</p>
+  <div class="card">
     <div class="controls">
-      <label><input id="cap" type="checkbox" checked> 4-digit screen</label>
-      <button id="reset">reset</button>
+      <button data-ex="[9] [*9] [/2] [1->9] [oct] [bksp]">puzzle example</button>
+      <button data-ex="[1] [*2] [bksp]">[1] [*2] [bksp]</button>
+      <button data-ex="[7] [oct] [/3] [0->5]">[7] [oct] [/3] [0->5]</button>
+    </div>
+    <input id="buttons" type="text" spellcheck="false">
+    <div id="inputError" class="error"></div>
+    <p class="dim" style="font-size:.8rem;text-align:center">Every section below uses these buttons.</p>
+    <div class="microwave">
+      <div>
+        <div id="screen" class="screen">0</div>
+        <div class="controls"><label><input id="cap" type="checkbox" checked> 4-digit screen</label><button id="reset">reset</button></div>
+      </div>
+      <div class="side"><div id="pad" class="pad"></div><p id="history" class="history"></p></div>
     </div>
   </div>
-  <div class="side">
-    <div id="pad" class="pad"></div>
-    <p id="history" class="history"></p>
+  <p>The buttons don't commute, so the order of presses matters:</p>
+  <div class="card"><div class="orders" id="orders"></div></div>
+</section>
+
+<section class="reveal">
+  <h2><span class="num">2.</span>Part 1: exactly three presses</h2>
+  <p>The F# tries every sequence of <em>exactly</em> three presses, keeps the distinct results and sums them. That also covers shorter sequences: <code>0</code> is a fixed point of <code>×A</code>, <code>÷A</code> and backspace, so pressing one of those first is a no-op that pads a short sequence to length 3. Below, every value grouped by the <em>fewest</em> presses that reach it. <strong>Hover a value</strong> to see how it's reached; click to replay it on the microwave.</p>
+  <div class="card">
+    <div id="layers"></div>
+    <div class="verdict" id="part1"></div>
   </div>
-</div>
+</section>
 
-<h3>Part 1: at most three presses</h3>
-<p>Click a number to replay the press sequence on the microwave.</p>
-<div id="layers"></div>
-<p id="part1" class="verdict"></p>
+<section class="reveal">
+  <h2><span class="num">3.</span>Part 2: flood the 4-digit screen</h2>
+  <p>Now the screen holds at most 4 digits, and <code>safeApply</code> ignores a press that would go over 9999. That leaves at most 10,000 values, so a search must end. <code>explore</code> presses every button on the newest values (the <em>frontier</em>) until nothing new turns up: breadth-first search. Each pixel below is one value from 0 to 9999: rows are the hundreds, columns the last two digits.</p>
+  <div class="card">
+    <div class="legend">
+      <span class="sw" style="background:hsl(140,70%,28%)"></span>few presses
+      <span class="sw" style="background:hsl(60,80%,60%)"></span>many presses
+      <span class="sw" style="background:#ffffff"></span>frontier
+      <span class="sw" style="background:#1c1c2c"></span>not reached (yet)
+    </div>
+    <div class="controls">
+      <button id="first">⏮</button><button id="prev">◀</button><span id="step"></span><button id="next">▶</button><button id="last">⏭</button><button id="play">▶ play</button>
+    </div>
+    <canvas id="grid" class="flood" width="500" height="500"></canvas>
+    <p id="hover" class="caption dim"></p>
+    <p id="part2" class="verdict"></p>
+  </div>
+</section>
 
-<h3>Part 2: flood the 4-digit screen</h3>
-<p>
-  Every value from 0 to 9999, one pixel each: rows are the hundreds, columns the last two digits.
-  Color shows how many presses the value takes at least.
-</p>
-<div class="legend">
-  <span style="background:hsl(140,70%,28%)"></span>few presses
-  <span style="background:hsl(60,80%,60%)"></span>many presses
-  <span style="background:#ffffff"></span>newest layer
-  <span style="background:#1c1c2c"></span>not reached (yet)
-</div>
-<div class="controls">
-  <button id="first">⏮</button>
-  <button id="prev">◀</button>
-  <span id="step"></span>
-  <button id="next">▶</button>
-  <button id="last">⏭</button>
-  <button id="play">play</button>
-</div>
-<canvas id="grid" width="100" height="100"></canvas>
-<p id="hover" class="caption"></p>
-<p id="part2" class="caption verdict"></p>
+<section class="reveal">
+  <h2><span class="num">4.</span>Under the hood</h2>
+  <details>
+    <summary>The math behind it</summary>
+    <ul>
+      <li><strong>State-space graph</strong>: every display value is a vertex and every button press is a directed edge. Part 1 asks for the vertices within distance 3 of <code>0</code> (a <em>ball</em> of radius 3). Part 2 asks for everything <em>reachable</em> from <code>0</code>.</li>
+      <li><strong>Breadth-first search</strong>: <code>explore</code> is BFS that only keeps the frontier. Each value is expanded once, so the work is <code>O(V·B)</code>: at most 10,000 values × the number of buttons. BFS also finds the <em>fewest</em> presses for each value, which is where the paths on this page come from.</li>
+      <li><strong>Least fixed point</strong>: the reachable set is the smallest set that contains <code>0</code> and is closed under every button. Adding the frontier until nothing changes is Kleene iteration. It must stop because the set only grows and can't exceed 10,000 values. Without the cap, <code>[9]</code> alone would go on forever.</li>
+      <li><strong>Transformation monoid</strong>: each button is a function <code>ℕ → ℕ</code>. Sequences of presses are compositions of these functions, and the reachable set is the orbit of <code>0</code>.</li>
+      <li><strong>Why padding works</strong>: part 1's "exactly three" trick relies on the buttons including at least one of <code>×A</code>, <code>÷A</code> or backspace. A set like <code>[9] [oct]</code> would need a real depth-limited search.</li>
+      <li><strong><code>[oct]</code></strong> reads the base-8 digits as a decimal number. It's not linear, and it grows the value: an <code>n</code>-digit octal number becomes roughly <code>(10/8)<sup>n</sup></code> times bigger.</li>
+    </ul>
+  </details>
+  <details>
+    <summary>The F# code</summary>
+<pre><code><span class="kw">type</span> Command =
+    | Append <span class="kw">of</span> string | Multiply <span class="kw">of</span> int | Divide <span class="kw">of</span> int
+    | Replace <span class="kw">of</span> string * string | Oct | Backspace
+
+<span class="kw">let</span> apply (value: int64) command =
+    <span class="kw">let</span> digits = string value
+    <span class="kw">match</span> command <span class="kw">with</span>
+    | Append a -&gt; int64 (digits + a)
+    | Multiply a -&gt; value * int64 a
+    | Divide a -&gt; value / int64 a
+    | Replace(a, b) -&gt; int64 (digits.Replace(a, b))
+    | Oct -&gt; int64 (System.Convert.ToString(value, 8))
+    | Backspace -&gt; value / 10L
+
+<span class="cm">// part 1</span>
+<span class="kw">let</span> solve input =
+    <span class="kw">let</span> applyAll start = List.fold apply start
+    <span class="kw">let</span> combos = input |&gt; commands |&gt; List.map parse
+    [ <span class="kw">for</span> i <span class="kw">in</span> combos <span class="kw">do for</span> j <span class="kw">in</span> combos <span class="kw">do for</span> k <span class="kw">in</span> combos <span class="kw">do</span> applyAll 0L [i;j;k] ]
+    |&gt; List.distinct |&gt; List.sum
+
+<span class="cm">// part 2</span>
+<span class="kw">let</span> safeApply value command =
+    <span class="kw">let</span> result = apply value command
+    <span class="kw">if</span> result &gt; 9999L <span class="kw">then</span> value <span class="kw">else</span> result
+
+<span class="kw">let</span> solve input =
+    <span class="kw">let</span> buttons = input |&gt; commands |&gt; List.map parse
+    <span class="kw">let rec</span> explore reached frontier =
+        <span class="kw">if</span> Set.isEmpty frontier <span class="kw">then</span> reached
+        <span class="kw">else</span>
+            <span class="kw">let</span> next = set [ <span class="kw">for</span> v <span class="kw">in</span> frontier <span class="kw">do for</span> b <span class="kw">in</span> buttons <span class="kw">do</span> safeApply v b ] - reached
+            explore (reached + next) next
+    explore (set [ 0L ]) (set [ 0L ]) |&gt; Seq.sum</code></pre>
+  </details>
+</section>
 
 <script>
   // ---------- puzzle logic (mirrors part1.fsx / part2.fsx) ----------
@@ -133,7 +208,6 @@
   }
 
   const parse = text => [...text.matchAll(/\[([^\]]+)\]/g)].map(m => button(m[1].trim()));
-
   const safePress = (b, v) => { const r = b.press(v); return r > LIMIT ? v : r; };
 
   // BFS from 0. Every reached value remembers how it was first reached (the fewest presses).
@@ -157,138 +231,166 @@
     for (let r = reached.get(v); r.from !== null; r = reached.get(r.from)) path.unshift(r.via);
     return path;
   }
+  function ancestors(reached, v) {
+    const out = [v];
+    for (let r = reached.get(v); r.from !== null; r = reached.get(r.from)) out.push(r.from);
+    return out;
+  }
 
   const sum = xs => xs.reduce((a, b) => a + b, 0);
   const part1 = buttons => sum([...explore(buttons, { maxDepth: 3, capped: false }).reached.keys()]);
   const part2 = buttons => sum([...explore(buttons, { capped: true }).reached.keys()]);
   const show = path => path.length ? path.map(l => `[${l}]`).join('') : '(no buttons pushed)';
+  const EXAMPLE = '[9] [*9] [/2] [1->9] [oct] [bksp]';
+
+  if (typeof module !== 'undefined') module.exports = { parse, part1, part2, EXAMPLE };
 
   // ---------- page ----------
   if (typeof document !== 'undefined') {
     const $ = id => document.getElementById(id);
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    (() => {
+      const cv = $('stars'), ctx = cv.getContext('2d'); let stars = [];
+      const resize = () => { cv.width = innerWidth; cv.height = innerHeight;
+        stars = Array.from({ length: Math.round(innerWidth * innerHeight / 7000) }, () => ({ x: Math.random() * cv.width, y: Math.random() * cv.height, r: Math.random() * 1.2 + .2, p: Math.random() * 6.28, s: Math.random() * .0015 + .0004 })); };
+      resize(); addEventListener('resize', resize);
+      const frame = t => { ctx.clearRect(0, 0, cv.width, cv.height); ctx.fillStyle = '#fff';
+        for (const s of stars) { ctx.globalAlpha = .2 + .6 * Math.abs(Math.sin(s.p + t * s.s)); ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, 6.28); ctx.fill(); }
+        if (!reduced) requestAnimationFrame(frame); };
+      requestAnimationFrame(frame);
+    })();
+    const burst = (() => {
+      const cv = $('fx'), ctx = cv.getContext('2d'), ps = []; let running = false;
+      const resize = () => { cv.width = innerWidth; cv.height = innerHeight; }; resize(); addEventListener('resize', resize);
+      const loop = () => { ctx.clearRect(0, 0, cv.width, cv.height);
+        for (let i = ps.length - 1; i >= 0; i--) { const p = ps[i]; p.x += p.vx; p.y += p.vy; p.vy += .05; p.life--;
+          if (p.life <= 0) { ps.splice(i, 1); continue; } ctx.globalAlpha = p.life / 60; ctx.fillStyle = p.c; ctx.fillRect(p.x, p.y, 2.5, 2.5); }
+        if (ps.length) requestAnimationFrame(loop); else { running = false; ctx.clearRect(0, 0, cv.width, cv.height); } };
+      return el => { if (reduced) return; const b = el.getBoundingClientRect(), x = b.left + b.width / 2, y = b.top + b.height / 2;
+        for (let i = 0; i < 30; i++) { const a = Math.random() * 6.28, v = 1 + Math.random() * 2.5; ps.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 40 + Math.random() * 20, c: ['#ffd700', '#00cc00', '#ffff66'][i % 3] }); }
+        if (!running) { running = true; requestAnimationFrame(loop); } };
+    })();
+    const onVisible = (el, fn) => new IntersectionObserver((es, o) => es.forEach(e => { if (e.isIntersecting) { fn(); o.disconnect(); } }), { threshold: .2 }).observe(el);
+    document.querySelectorAll('.reveal').forEach(el => onVisible(el, () => el.classList.add('visible')));
+    const wait = ms => new Promise(r => setTimeout(r, reduced ? 0 : ms));
+
     let state;
 
-    // --- microwave ---
+    /* ---------- microwave ---------- */
     const microwave = { value: 0, history: [] };
+    const restart = el => { el.classList.remove('flash', 'blocked'); void el.offsetWidth; };
     function press(b) {
-      const raw = b.press(microwave.value);
-      const blocked = $('cap').checked && raw > LIMIT;
+      const raw = b.press(microwave.value), blocked = $('cap').checked && raw > LIMIT;
       if (!blocked) microwave.value = raw;
       microwave.history.push(blocked ? `<span class="error">[${b.label}]✗</span>` : `<b>[${b.label}]</b>`);
       renderMicrowave(blocked);
+      const btn = [...$('pad').children].find(x => x.textContent === `[${b.label}]`);
+      if (btn) { btn.classList.add('hit'); setTimeout(() => btn.classList.remove('hit'), 300); }
     }
-    function resetMicrowave() { microwave.value = 0; microwave.history = []; renderMicrowave(false); }
-    function replay(path) {
+    function resetMicrowave() { microwave.value = 0; microwave.history = []; renderMicrowave(false, true); }
+    async function replay(path) {
       resetMicrowave();
-      path.forEach(label => press(state.buttons.find(b => b.label === label)));
+      for (const label of path) { await wait(420); press(state.buttons.find(b => b.label === label)); }
     }
-    function renderMicrowave(blocked) {
-      $('screen').textContent = microwave.value;
-      $('screen').classList.toggle('blocked', blocked);
+    function renderMicrowave(blocked, quiet) {
+      const s = $('screen'); restart(s);
+      s.textContent = microwave.value;
+      if (!quiet) s.classList.add(blocked ? 'blocked' : 'flash');
       $('history').innerHTML = microwave.history.length
-        ? microwave.history.join('') + (blocked ? ' — that would need more than 4 digits, so nothing happens' : '')
+        ? microwave.history.join('') + (blocked ? ' — that needs more than 4 digits, so nothing happens' : '')
         : 'press a button…';
     }
 
-    // --- load ---
-    function load(text) {
-      $('buttons').value = text;
-      $('inputError').textContent = '';
-      let buttons;
-      try { buttons = parse(text); if (!buttons.length) throw new Error('nothing'); }
-      catch (e) { $('inputError').textContent = `Could not parse ${e.message}: expected buttons like [9] [*9] [/2] [1->9] [oct] [bksp]`; return; }
-
-      state = { buttons, p1: explore(buttons, { maxDepth: 3, capped: false }), p2: explore(buttons, { capped: true }) };
-      state.k = 0;
-
-      $('pad').innerHTML = '';
-      buttons.forEach(b => {
-        const el = document.createElement('button');
-        el.textContent = `[${b.label}]`;
-        el.onclick = () => press(b);
-        $('pad').appendChild(el);
-      });
-      resetMicrowave();
-      renderPart1();
-      renderPart2();
+    /* ---------- order matters ---------- */
+    async function renderOrders() {
+      const box = $('orders'), bs = state.buttons;
+      // find two buttons whose order matters, starting from the first press that leaves 0
+      let pair = null;
+      outer: for (const a of bs) for (const b of bs) if (a !== b) {
+        const x = b.press(a.press(0)), y = a.press(b.press(0));
+        if (x !== y) { pair = [a, b]; break outer; }
+      }
+      if (!pair) { box.innerHTML = '<span class="dim">These buttons happen to commute from 0.</span>'; return; }
+      const [a, b] = pair;
+      box.innerHTML = [[a, b], [b, a]].map(seq => `<div class="order"><div class="seq">${seq.map(x => `<span>[${x.label}]</span>`).join(' ')}</div><div class="val">0</div></div>`).join('');
+      const cards = [...box.children];
+      await wait(500);
+      for (const [i, seq] of [[a, b], [b, a]].entries()) {
+        let v = 0; const spans = cards[i].querySelectorAll('.seq span'), val = cards[i].querySelector('.val');
+        for (const [j, x] of seq.entries()) { spans.forEach(s => s.classList.remove('now')); spans[j].classList.add('now'); v = x.press(v); val.textContent = v; await wait(800); }
+        spans.forEach(s => s.classList.remove('now'));
+      }
     }
 
-    // --- part 1 ---
-    function renderPart1() {
-      const { reached, layers } = state.p1;
+    /* ---------- part 1 ---------- */
+    let p1Token = 0;
+    async function renderPart1(animate) {
+      const token = ++p1Token, { reached, layers } = state.p1;
       const names = ['0 presses', '1 press', '2 presses', '3 presses'];
       $('layers').innerHTML = '';
+      const chipOf = new Map(), all = [];
       layers.forEach((layer, depth) => {
-        const row = document.createElement('div');
-        row.className = 'layer';
-        row.innerHTML = `<span class="label">${names[depth]}</span>`;
+        const row = document.createElement('div'); row.className = 'layer';
+        row.innerHTML = `<span class="label">${names[depth]}</span><span class="chips"></span>`;
         layer.forEach(v => {
-          const chip = document.createElement('span');
-          chip.className = 'chip';
-          chip.textContent = v;
-          chip.title = show(pathTo(reached, v));
-          chip.onclick = () => {
-            document.querySelectorAll('.chip.sel').forEach(c => c.classList.remove('sel'));
-            chip.classList.add('sel');
-            $('cap').checked = false;
-            replay(pathTo(reached, v));
-          };
-          row.appendChild(chip);
+          const chip = document.createElement('span'); chip.className = 'chip'; chip.textContent = v;
+          chip.onmouseenter = () => { const anc = new Set(ancestors(reached, v)); chipOf.forEach((c, k) => c.classList.toggle('path', anc.has(k)));
+            $('part1').innerHTML = `<span class="ans">${v}</span> = ${show(pathTo(reached, v))}`; };
+          chip.onclick = () => { document.querySelectorAll('.chip.sel').forEach(c => c.classList.remove('sel')); chip.classList.add('sel'); $('cap').checked = false; replay(pathTo(reached, v)); $('screen').scrollIntoView({ behavior: 'smooth', block: 'center' }); };
+          row.querySelector('.chips').appendChild(chip); chipOf.set(v, chip); all.push(chip);
         });
         $('layers').appendChild(row);
       });
-      $('part1').textContent = `${reached.size} distinct numbers, sum = ${sum([...reached.keys()])}`;
+      $('layers').onmouseleave = () => { chipOf.forEach(c => c.classList.remove('path')); summary(); };
+      const seqs = state.buttons.length ** 3;
+      const summary = () => $('part1').innerHTML = `${seqs} sequences of three presses → ${reached.size} distinct values, sum = <span class="ans">${sum([...reached.keys()])}</span>`;
+      if (!animate || reduced) { all.forEach(c => c.classList.add('in')); summary(); return; }
+      $('part1').textContent = '';
+      for (const c of all) { if (token !== p1Token) return; c.classList.add('in'); await wait(Math.max(8, 900 / all.length * 3)); }
+      summary(); burst($('part1'));
     }
 
-    // --- part 2 ---
-    const canvas = $('grid'), ctx = canvas.getContext('2d');
-    const colorOf = (depth, k) =>
-      depth === k && k > 0 ? '#ffffff' : `hsl(${140 - 80 * depth / Math.max(1, state.p2.layers.length - 1)},${70 + 10 * depth / state.p2.layers.length}%,${28 + 32 * depth / Math.max(1, state.p2.layers.length - 1)}%)`;
-
+    /* ---------- part 2 ---------- */
+    const canvas = $('grid'), ctx = canvas.getContext('2d'), PX = 5;
+    const colorOf = (depth, k) => {
+      const n = Math.max(1, state.p2.layers.length - 1);
+      return depth === k && k > 0 ? '#ffffff' : `hsl(${140 - 80 * depth / n},${70 + 10 * depth / n}%,${28 + 32 * depth / n}%)`;
+    };
     function renderPart2() {
       const { reached, layers } = state.p2;
       const k = state.k = Math.max(0, Math.min(state.k, layers.length - 1));
       $('step').textContent = `layer ${k} / ${layers.length - 1}`;
       $('first').disabled = $('prev').disabled = k === 0;
-      $('next').disabled = $('last').disabled = $('play').disabled = k === layers.length - 1;
-
-      ctx.fillStyle = '#1c1c2c';
-      ctx.fillRect(0, 0, 100, 100);
+      $('next').disabled = $('last').disabled = k === layers.length - 1;
+      ctx.fillStyle = '#1c1c2c'; ctx.fillRect(0, 0, 500, 500);
       let count = 0, total = 0;
       reached.forEach(({ depth }, v) => {
         if (depth > k) return;
         count++; total += v;
-        ctx.fillStyle = colorOf(depth, k);
-        ctx.fillRect(v % 100, Math.floor(v / 100), 1, 1);
+        ctx.fillStyle = colorOf(depth, k); ctx.fillRect((v % 100) * PX, Math.floor(v / 100) * PX, PX - .5, PX - .5);
       });
       const done = k === layers.length - 1;
-      $('part2').textContent =
-        (k === 0 ? 'Start: only 0 is on the screen. ' : `${layers[k].length} new values after ${k} press${k > 1 ? 'es' : ''}. `) +
-        `${count} reached so far, sum = ${total}.` +
-        (done ? ' No press reaches anything new: done. ✅' : '');
+      $('part2').innerHTML = (k === 0 ? 'Start: only 0 is on the screen. ' : `${layers[k].length} new values after ${k} press${k > 1 ? 'es' : ''}. `) +
+        `${count} reached, sum = ${done ? `<span class="ans">${total}</span>` : total}.` + (done ? ' Nothing new: done ✅' : '');
+      return done;
     }
-
     let timer;
-    const stop = () => { clearInterval(timer); timer = null; $('play').textContent = 'play'; };
+    const stop = () => { clearInterval(timer); timer = null; $('play').textContent = '▶ play'; };
     const go = f => () => { stop(); f(); renderPart2(); };
-    $('first').onclick = go(() => state.k = 0);
-    $('prev').onclick = go(() => state.k--);
-    $('next').onclick = go(() => state.k++);
-    $('last').onclick = go(() => state.k = Infinity);
-    $('play').onclick = () => {
+    $('first').onclick = go(() => state.k = 0); $('prev').onclick = go(() => state.k--);
+    $('next').onclick = go(() => state.k++); $('last').onclick = go(() => state.k = Infinity);
+    const play = () => {
       if (timer) return stop();
-      $('play').textContent = 'pause';
-      timer = setInterval(() => {
-        state.k++; renderPart2();
-        if (state.k >= state.p2.layers.length - 1) stop();
-      }, 350);
+      if (state.k >= state.p2.layers.length - 1) state.k = -1;
+      $('play').textContent = '⏸ pause';
+      timer = setInterval(() => { state.k++; if (renderPart2()) { stop(); burst(canvas); } }, 380);
     };
-
+    $('play').onclick = play;
     canvas.onmousemove = e => {
       const r = canvas.getBoundingClientRect();
       const x = Math.floor((e.clientX - r.left) / r.width * 100), y = Math.floor((e.clientY - r.top) / r.height * 100);
-      const v = Math.max(0, Math.min(99, y)) * 100 + Math.max(0, Math.min(99, x));
-      const hit = state.p2.reached.get(v);
+      const v = Math.max(0, Math.min(99, y)) * 100 + Math.max(0, Math.min(99, x)), hit = state.p2.reached.get(v);
       $('hover').textContent = hit && hit.depth <= state.k
         ? `${v}: ${hit.depth} press${hit.depth === 1 ? '' : 'es'}, e.g. ${show(pathTo(state.p2.reached, v))} (click to replay)`
         : `${v}: ${hit ? `not reached yet (needs ${hit.depth} presses)` : 'unreachable'}`;
@@ -297,16 +399,29 @@
     canvas.onclick = () => {
       const v = Number(canvas.dataset.v), hit = state.p2.reached.get(v);
       if (!hit || hit.depth > state.k) return;
-      $('cap').checked = true;
-      replay(pathTo(state.p2.reached, v));
+      $('cap').checked = true; replay(pathTo(state.p2.reached, v));
       $('screen').scrollIntoView({ behavior: 'smooth', block: 'center' });
     };
     canvas.onmouseleave = () => $('hover').textContent = '';
 
+    /* ---------- load ---------- */
+    function load(text, animate) {
+      $('buttons').value = text; $('inputError').textContent = '';
+      let buttons;
+      try { buttons = parse(text); if (!buttons.length) throw new Error('nothing'); }
+      catch (e) { $('inputError').textContent = `Could not parse ${e.message}: expected buttons like [9] [*9] [/2] [1->9] [oct] [bksp]`; return; }
+      stop();
+      state = { buttons, p1: explore(buttons, { maxDepth: 3, capped: false }), p2: explore(buttons, { capped: true }), k: 0 };
+      $('pad').innerHTML = '';
+      buttons.forEach(b => { const el = document.createElement('button'); el.textContent = `[${b.label}]`; el.onclick = () => press(b); $('pad').appendChild(el); });
+      resetMicrowave(); renderOrders(); renderPart1(animate); renderPart2();
+    }
     $('reset').onclick = resetMicrowave;
-    $('buttons').onchange = () => { stop(); load($('buttons').value); };
-    document.querySelectorAll('[data-ex]').forEach(b => b.onclick = () => { stop(); load(b.dataset.ex); });
-    load(document.querySelector('[data-ex]').dataset.ex);
+    $('buttons').onchange = () => load($('buttons').value, true);
+    document.querySelectorAll('[data-ex]').forEach(b => b.onclick = () => load(b.dataset.ex, true));
+    load(EXAMPLE, false);
+    onVisible($('layers'), () => renderPart1(true));
+    onVisible(canvas, () => { state.k = 0; renderPart2(); setTimeout(play, 400); });
   }
 </script>
 </body>

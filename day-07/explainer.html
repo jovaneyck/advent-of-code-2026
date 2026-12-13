@@ -2,168 +2,234 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Day 7 – Lava Flows: explainer</title>
 <style>
-  :root { --bg:#0f0f23; --fg:#cccccc; --dim:#666; --ok:#00cc00; --bad:#ff4444; --accent:#ffff66; --mid:#c39bd3; --off:#5dade2; }
-  body { background:var(--bg); color:var(--fg); font-family: "Source Code Pro", Consolas, monospace; max-width: 860px; margin: 2rem auto; padding: 0 1rem; line-height:1.5; }
-  h1, h2, h3 { color: var(--ok); font-weight: normal; }
-  h1 { text-shadow: 0 0 5px var(--ok); }
+  :root { --bg:#0f0f23; --fg:#cccccc; --dim:#666; --ok:#00cc00; --bad:#ff5555; --accent:#ffff66; --gold:#ffd700; --panel:#10101a; --line:#222; }
+  * { box-sizing: border-box; }
+  body { background: var(--bg); color: var(--fg); font-family: "Source Code Pro", Consolas, monospace; max-width: 900px; margin: 0 auto; padding: 0 1rem 5rem; line-height: 1.55; overflow-x: hidden; }
+  #stars, #fx { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; }
+  #stars { z-index: -1; } #fx { z-index: 50; }
+  h1, h2, h3 { font-weight: normal; }
+  h2 { color: var(--ok); text-shadow: 0 0 6px rgba(0,204,0,.6); margin-top: 3rem; }
+  h2 .num { color: var(--gold); text-shadow: 0 0 8px var(--gold); margin-right: .4rem; }
+  h3 { color: var(--ok); font-size: 1rem; margin: 1rem 0 .4rem; }
   code { color: var(--accent); }
-  .controls { display:flex; gap:1rem; align-items:center; flex-wrap:wrap; margin: 1rem 0; }
-  input[type=text], textarea { background:#10101a; color:var(--fg); border:1px solid #333; padding:.3rem .5rem; font: inherit; }
-  input[type=text] { width: 7rem; }
-  input[type=range] { flex:1; min-width: 160px; accent-color: var(--ok); }
-  textarea { width: 100%; box-sizing: border-box; height: 9rem; resize: vertical; }
-  button { background:#10101a; color:var(--ok); border:1px solid #333; font: inherit; padding:.2rem .7rem; cursor:pointer; }
-  button:hover { border-color: var(--ok); }
-  button:disabled { color: var(--dim); cursor: default; border-color:#222; }
-  ol li { margin-bottom: .4rem; }
-  details { border:1px solid #333; padding:.5rem 1rem; margin: 1rem 0; }
-  summary { cursor:pointer; color: var(--ok); }
-  details ul li { margin-bottom: .4rem; }
+  pre { background: var(--panel); border: 1px solid var(--line); padding: .7rem 1rem; overflow-x: auto; font-size: .82rem; border-radius: 6px; }
+  pre code { color: var(--fg); } pre .kw { color: #ff79c6; } pre .cm { color: #6272a4; }
+  .hero { text-align: center; padding: 4rem 0 1rem; }
+  .hero .pre { color: var(--dim); letter-spacing: .3em; font-size: .85rem; }
+  .hero h1 { color: var(--ok); text-shadow: 0 0 8px var(--ok); font-size: clamp(1.6rem, 4.5vw, 2.6rem); margin: .5rem 0 1rem; }
+  .hero .tag { max-width: 640px; margin: 0 auto; }
+  .reveal { opacity: 0; transform: translateY(24px); transition: opacity .7s ease, transform .7s ease; }
+  .reveal.visible { opacity: 1; transform: none; }
+  .panel { background: rgba(16,16,26,.85); border: 1px solid var(--line); border-radius: 10px; padding: 1rem 1.2rem; margin: 1rem 0; box-shadow: 0 0 30px rgba(0,0,0,.4); }
+  .controls { display: flex; gap: .6rem; align-items: center; flex-wrap: wrap; margin: .8rem 0; justify-content: center; }
+  button { background: var(--panel); color: var(--ok); border: 1px solid #333; font: inherit; padding: .3rem .9rem; cursor: pointer; border-radius: 5px; transition: all .2s; }
+  button:hover:not(:disabled) { border-color: var(--gold); color: var(--gold); box-shadow: 0 0 12px rgba(255,215,0,.3); }
+  button:disabled { color: var(--dim); cursor: default; border-color: #222; }
+  button.on, button.sel { border-color: var(--accent); color: var(--accent); }
+  input[type=text], textarea, select { background: var(--panel); color: var(--fg); border: 1px solid #333; border-radius: 6px; padding: .35rem .55rem; font: inherit; }
+  textarea { width: 100%; resize: vertical; }
+  input[type=range] { accent-color: var(--gold); }
+  .big { font-size: 1.15rem; color: var(--gold); text-shadow: 0 0 8px rgba(255,215,0,.6); }
+  .caption { text-align: center; min-height: 3em; }
   .error { color: var(--bad); }
-  .caption { min-height: 3em; }
-  .verdict { font-size: 1.1rem; }
-  .ok { color: var(--ok); } .bad { color: var(--bad); } .dim { color: var(--dim); } .hl { color: var(--accent); }
+  .dim { color: var(--dim); }
+  details { border: 1px solid #333; border-radius: 8px; padding: .5rem 1rem; margin: 1rem 0; background: rgba(16,16,26,.8); }
+  summary { cursor: pointer; color: var(--ok); }
+  ul li, ol li { margin-bottom: .45rem; }
+  .verdict { text-align: center; font-size: 1.1rem; }
+  .verdict.ok { color: var(--ok); } .verdict.bad { color: var(--bad); }
+  .note { text-align: center; font-size: .8rem; color: var(--dim); }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } .reveal { opacity: 1; transform: none; } }
 
-  .split { display:grid; grid-template-columns: 1fr 1fr; gap: .8rem; }
+  :root { --mid:#c39bd3; --off:#5dade2; }
+  .ok { color: var(--ok); } .bad { color: var(--bad); } .hl { color: var(--accent); }
+  input[type=text] { width: 7rem; }
+  input[type=range] { flex: 1; min-width: 160px; }
+  textarea { height: 9rem; }
+  label { font-size: .9rem; }
+  .split { display: grid; grid-template-columns: 1fr 1fr; gap: .8rem; }
   @media (max-width: 700px) { .split { grid-template-columns: 1fr; } }
-  svg { display:block; width:100%; background:#10101a; border:1px solid #222; }
-  svg .edge { stroke:#444; stroke-width:1.5; fill:none; }
-  svg .edge.offset { stroke:var(--off); }
-  svg .edge.between { stroke:var(--mid); stroke-dasharray: 4 3; }
-  svg .edge.equal { stroke:var(--accent); stroke-width:2.5; stroke-dasharray: 2 4; }
-  svg .edge.faded { opacity:.25; }
-  .node circle { fill:#2a2a3a; stroke:#555; stroke-width:1.5; transition: fill .4s; }
-  .node text { fill:#ccc; text-anchor:middle; dominant-baseline:central; font-family: inherit; font-size: 10px; pointer-events:none; }
-  .node.known circle { fill:var(--ok); }
-  .node.known text, .node.current text { fill:#111; font-weight:bold; }
-  .node.current circle { fill:var(--accent); }
-  .node.undefined circle { stroke:var(--bad); stroke-dasharray: 3 2; }
-  .node.target circle { stroke:#fff; stroke-width:3; }
-  svg .pt { fill:var(--ok); }
-  svg .pt.target { fill:#fff; stroke:var(--bad); stroke-width:2; }
-  svg .lbl { fill:#ccc; font-size:11px; font-family: inherit; }
-  svg .construct { stroke:#555; stroke-width:1; fill:none; }
-  svg .construct.offset { stroke:var(--off); }
-  svg .construct.between { stroke:var(--mid); stroke-dasharray: 4 3; }
-  .legend span { display:inline-block; width:.8rem; height:.8rem; vertical-align:middle; margin: 0 .3rem 0 .8rem; }
-  .legend .line { height:0; border-top:2px solid; width:1.2rem; border-radius:0; }
-
-  .stack { display:flex; gap:.3rem; flex-wrap:wrap; min-height:1.8em; align-items:center; }
-  .stack .item { border:1px solid #333; padding:0 .4rem; }
-  .stack .item:first-child { border-color: var(--accent); color: var(--accent); }
-
-  .attempts { width:100%; border-collapse: collapse; }
-  .attempts td { padding:.25rem .4rem; border-bottom:1px solid #222; }
-  .attempts tr { cursor:pointer; }
-  .attempts tr:hover td, .attempts tr.sel td { background:#18182a; }
-  .attempts tr.sel td:first-child { color: var(--accent); }
-  .bar { height: .8rem; background:#222; position:relative; min-width: 120px; }
-  .bar div { height:100%; background: var(--ok); transition: width .4s; }
-
-  .eq { white-space: pre; overflow-x:auto; }
+  svg { display: block; width: 100%; background: #0a0a16; border: 1px solid #262640; border-radius: 8px; }
+  svg .edge { stroke: #444; stroke-width: 1.5; fill: none; }
+  svg .edge.offset { stroke: var(--off); }
+  svg .edge.between { stroke: var(--mid); stroke-dasharray: 4 3; }
+  svg .edge.equal { stroke: var(--accent); stroke-width: 2.5; stroke-dasharray: 2 4; }
+  svg .edge.faded { opacity: .25; }
+  .node circle { fill: #2a2a3a; stroke: #555; stroke-width: 1.5; transition: fill .4s; }
+  .node text { fill: #ccc; text-anchor: middle; dominant-baseline: central; font-family: inherit; font-size: 10px; pointer-events: none; }
+  .node.known circle { fill: var(--ok); }
+  .node.known text, .node.current text { fill: #111; font-weight: bold; }
+  .node.current circle { fill: var(--gold); filter: drop-shadow(0 0 5px var(--gold)); }
+  .node.undefined circle { stroke: var(--bad); stroke-dasharray: 3 2; }
+  .node.target circle { stroke: #fff; stroke-width: 3; }
+  svg .pt { fill: var(--ok); }
+  svg .pt.target { fill: #fff; stroke: var(--bad); stroke-width: 2; }
+  svg .lbl { fill: #ccc; font-size: 11px; font-family: inherit; }
+  svg .construct { stroke: #555; stroke-width: 1; fill: none; }
+  svg .construct.offset { stroke: var(--off); }
+  svg .construct.between { stroke: var(--mid); stroke-dasharray: 4 3; }
+  .legend { text-align: center; font-size: .82rem; }
+  .legend span { display: inline-block; width: .8rem; height: .8rem; vertical-align: middle; margin: 0 .3rem 0 .9rem; }
+  .legend .line { height: 0; border-top: 2px solid; width: 1.2rem; border-radius: 0; }
+  .stackrow { display: flex; gap: .6rem; align-items: center; justify-content: center; margin: .4rem 0 .8rem; }
+  .stack { display: flex; gap: .3rem; flex-wrap: wrap; min-height: 1.9em; align-items: center; }
+  .stack .item { border: 1px solid #333; border-radius: 4px; padding: 0 .45rem; animation: pushin .3s ease; }
+  .stack .item:first-child { border-color: var(--gold); color: var(--gold); box-shadow: 0 0 8px rgba(255,215,0,.5); }
+  @keyframes pushin { from { transform: translateY(-8px); opacity: 0; } }
+  .attempts { width: 100%; border-collapse: collapse; font-size: .9rem; }
+  .attempts td { padding: .35rem .45rem; border-bottom: 1px solid #1d1d2d; }
+  .attempts tr { cursor: pointer; transition: background .3s; }
+  .attempts tr:hover td, .attempts tr.sel td { background: #18182a; }
+  .attempts tr.sel td:first-child { color: var(--gold); }
+  .bar { height: .8rem; background: #1d1d2d; border-radius: 4px; position: relative; min-width: 120px; overflow: hidden; }
+  .bar div { height: 100%; background: linear-gradient(90deg, var(--ok), var(--gold)); transition: width 1s cubic-bezier(.2,.9,.3,1.1); box-shadow: 0 0 8px rgba(255,215,0,.4); }
+  .eq { white-space: pre; overflow-x: auto; }
   .ops { color: var(--dim); }
-  .ops li { margin:0; }
-  .pivots { width:100%; border-collapse: collapse; font-size:.9rem; }
-  .pivots td { padding:.1rem .5rem; border-bottom:1px solid #1d1d2d; white-space: nowrap; }
+  .ops li { margin: 0; }
+  .pivots { width: 100%; border-collapse: collapse; font-size: .9rem; }
+  .pivots td { padding: .1rem .5rem; border-bottom: 1px solid #1d1d2d; white-space: nowrap; }
   .pivots td:first-child { color: var(--dim); width: 5rem; }
-  .pivots tr.new td { color: var(--accent); }
+  .pivots tr.new td { color: var(--gold); animation: pushin .4s ease; }
   .pivots tr.touched td:last-child { color: var(--off); }
-  .pivots tr.target td:first-child { color:#fff; font-weight:bold; }
-  .scroll { max-height: 22rem; overflow-y:auto; border:1px solid #222; padding:.3rem; }
-  .rowops { display:grid; grid-template-columns: repeat(3, 1fr); gap:.6rem; }
-  .rowops .card { border:1px solid #333; padding:.5rem; font-size:.85rem; }
-  .rowops .card b { color: var(--ok); font-weight: normal; }
+  .pivots tr.target td:first-child { color: #fff; font-weight: bold; }
+  .scroll { max-height: 22rem; overflow-y: auto; border: 1px solid #262640; border-radius: 6px; padding: .3rem; background: #0a0a16; }
+  .rowops { display: grid; grid-template-columns: repeat(3, 1fr); gap: .6rem; margin-bottom: .6rem; }
+  .rcard { border: 1px solid #262640; border-radius: 8px; padding: .5rem; font-size: .85rem; background: #0a0a16; }
+  .rcard b { color: var(--ok); font-weight: normal; }
+  #lsDetail { background: #0a0a16; border: 1px solid #262640; border-radius: 6px; padding: .5rem .8rem; min-height: 9rem; }
 </style>
 </head>
 <body>
-<h1>--- Day 7: Lava Flows ---</h1>
+<canvas id="stars"></canvas>
+<canvas id="fx"></canvas>
 
-<h2>The idea</h2>
-<ol>
-  <li>Each line places a location: absolutely (<code>is at</code>), relative to another one (<code>from</code>), or as the midpoint of two others (<code>between</code>). <code>parse</code> turns them into <code>At</code>, <code>Offset</code> and <code>Between</code>.</li>
-  <li><strong>Part 1</strong>, <code>locate</code>: work <em>backwards</em> from <code>SHOVEL</code>. A name goes on a stack. If its inputs aren't known yet, they're pushed on top of it. Results go into a memo table. Only names <code>SHOVEL</code> depends on are ever looked at, so junk such as <code>G is +0,-0 from H</code> (where <code>H</code> doesn't exist) never gets in the way.</li>
-  <li><strong>Part 2</strong> breaks this immediately: <code>X is between PCH and FTH</code>, and <em>no line says where <code>PCH</code> or <code>FTH</code> is</em>. Working backwards is stuck at step one.</li>
-  <li><strong>The detour</strong>: I tried patching it with deduction rules. First, solve each instruction for whichever name is missing, not just the left-hand side. Then treat identical definitions as the same point (<code>CD</code> and <code>X</code> are both between <code>FTH</code> and <code>PCH</code>, so <code>X = CD</code>). Every rule unlocked one pattern and revealed the next one. In my real input <code>X</code> sat in a huge group of unresolved names.</li>
-  <li><strong>The step back</strong>: every instruction is a <em>linear equation</em>. Gauss–Jordan elimination using only two row operations, <code>scale</code> and <code>add</code>, finds out what the equations pin down. <code>X</code> is known exactly when its pivot row mentions no other name.</li>
-</ol>
+<section class="hero">
+  <div class="pre">ADVENT OF CODE 2026 · DAY 7</div>
+  <h1>--- Day 7: Lava Flows ---</h1>
+  <p class="tag">A list of directions: this spot is at (x, y), that one is an offset from another, a third lies halfway between two others. Where is the shovel? And in part 2, where is <code>X</code>, when the spots it depends on are never defined at all?</p>
+</section>
 
-<details>
-  <summary>Learn more: the math behind it</summary>
-  <ul>
-    <li><strong>Each line as an equation</strong> (x and y share the coefficients, each has its own constant):
-      <code>At</code>: <code>n = c</code>, <code>Offset</code>: <code>n − from = d</code>, <code>Between</code>: <code>2n − a − b = 0</code>. The last one is <code>n = (a+b)/2</code> multiplied by 2 so no fractions appear. Equations have no direction, so the same equation can be solved for <code>n</code>, <code>a</code> or <code>b</code>.</li>
-    <li><strong>Elementary row operations</strong>: swapping two equations, scaling one by a non-zero <code>k</code>, or adding a multiple of one to another never changes the set of solutions. In a matrix, swaps move a pivot into position. Here pivots are stored in a <code>Map</code> keyed by name, so rows have no order and swapping is never needed.</li>
-    <li><strong>Fraction-free elimination</strong>: textbook elimination divides the pivot row by its pivot coefficient, which brings in fractions. <code>eliminate</code> cross-multiplies instead, <code>p·row − c·pivot</code>, and <code>normalize</code> divides out the gcd so the numbers stay small. Bareiss's algorithm (1968) is the systematic version of this.</li>
-    <li><strong>When is a name determined?</strong> In reduced row echelon form, every non-pivot name is <em>free</em>: you can pick its value and the rest of the system still has a solution. So a name is fixed by the equations exactly when its pivot row contains no free names. Equivalently, its unit vector lies in the row space of the system.</li>
-    <li><strong>Why the rules were never going to be enough</strong>: "same midpoint", "same offset" and "same left-hand side" are each one specific way of subtracting two equations. Elimination tries every combination of every equation. The patches were rediscovering linear algebra one case at a time.</li>
-    <li><strong>Cost</strong>: about 800 equations and 900 names, with sparse rows in a <code>Map</code>. Every equation is reduced against every pivot, so this is roughly <code>O(n²)</code> row operations, which takes a few seconds in <code>fsi</code>.</li>
-  </ul>
-</details>
+<section class="reveal">
+  <h2><span class="num">1.</span>The directions</h2>
+  <p>Each line places a location: absolutely (<code>is at</code>), relative to another one (<code>from</code>), or as the midpoint of two others (<code>between</code>). <code>parse</code> turns them into <code>At</code>, <code>Offset</code> and <code>Between</code>. Every section below uses these lines.</p>
+  <div class="panel">
+    <div class="controls"><button id="ex1">part 1 example (find SHOVEL)</button><button id="ex2">part 2 style example (find X)</button></div>
+    <textarea id="input" spellcheck="false"></textarea>
+    <div class="controls"><label>find <input id="target" type="text"></label><button id="apply">apply</button></div>
+    <div id="inputError" class="error"></div>
+    <div class="legend">
+      <span style="background:var(--ok);border-radius:50%"></span>known
+      <span style="background:var(--gold);border-radius:50%"></span>current
+      <span style="border:2px dashed var(--bad);border-radius:50%;box-sizing:border-box"></span>no line defines it
+      <span class="line" style="border-color:var(--off)"></span>offset
+      <span class="line" style="border-color:var(--mid);border-top-style:dashed"></span>between
+      <span class="line" style="border-color:var(--accent);border-top-style:dotted"></span>equal
+    </div>
+  </div>
+</section>
 
-<h2>Try it</h2>
-<div class="controls">
-  Examples:
-  <button id="ex1">part 1 example (find SHOVEL)</button>
-  <button id="ex2">part 2 style example (find X)</button>
-</div>
-<textarea id="input" spellcheck="false"></textarea>
-<div class="controls">
-  <label>find <input id="target" type="text"></label>
-  <button id="apply">apply</button>
-</div>
-<div id="inputError" class="error"></div>
-<div class="legend">
-  <span style="background:var(--ok);border-radius:50%"></span>known
-  <span style="background:var(--accent);border-radius:50%"></span>current
-  <span style="border:2px dashed var(--bad);border-radius:50%;box-sizing:border-box"></span>no line defines it
-  <span class="line" style="border-color:var(--off)"></span>offset
-  <span class="line" style="border-color:var(--mid);border-top-style:dashed"></span>between
-  <span class="line" style="border-color:var(--accent);border-top-style:dotted"></span>equal
-</div>
+<section class="reveal">
+  <h2><span class="num">2.</span>Part 1: work backwards</h2>
+  <p><code>locate</code> starts at the target. A name goes on a stack; if its inputs aren't known yet, they're pushed on top of it. Results go into a memo table. Only names the target depends on are ever looked at, so junk such as <code>G is +0,-0 from H</code> (where <code>H</code> doesn't exist) never gets in the way.</p>
+  <div class="panel">
+    <div class="controls"><button id="p1Prev">◀</button><span id="p1Step"></span><button id="p1Next">▶</button><input id="p1Slider" type="range" min="0" value="0"><button id="p1Play">▶ play</button></div>
+    <div class="stackrow"><span class="dim">stack:</span><span id="p1Stack" class="stack"></span></div>
+    <div class="split"><svg id="p1Graph" viewBox="0 0 400 320"></svg><svg id="p1Plot" viewBox="0 0 400 320"></svg></div>
+    <p id="p1Caption" class="caption"></p>
+  </div>
+</section>
 
-<h3>Part 1: work backwards with a stack and a memo table</h3>
-<div class="controls">
-  <button id="p1Prev">◀</button>
-  <span id="p1Step"></span>
-  <button id="p1Next">▶</button>
-  <input id="p1Slider" type="range" min="0" value="0">
-</div>
-<div>stack: <span id="p1Stack" class="stack"></span></div>
-<div class="split">
-  <svg id="p1Graph" viewBox="0 0 400 320"></svg>
-  <svg id="p1Plot" viewBox="0 0 400 320"></svg>
-</div>
-<p id="p1Caption" class="caption"></p>
+<section class="reveal">
+  <h2><span class="num">3.</span>Part 2: the detour</h2>
+  <p>Part 2 breaks this immediately: <code>X is between PCH and FTH</code>, and <em>no line says where <code>PCH</code> or <code>FTH</code> is</em>. Working backwards is stuck at step one. I tried patching it with deduction rules: solve each line for whichever name is missing, then treat identical definitions as the same point. Every rule unlocked one pattern and revealed the next. <strong>Click an attempt</strong> to see what it places; the "real input" numbers come from actual runs.</p>
+  <div class="panel">
+    <table class="attempts" id="attempts"></table>
+    <div class="controls"><button id="tour">▶ tour the attempts</button></div>
+    <div class="split"><svg id="p2Graph" viewBox="0 0 400 320"></svg><svg id="p2Plot" viewBox="0 0 400 320"></svg></div>
+    <p id="p2Caption" class="caption"></p>
+  </div>
+</section>
 
-<h3>Part 2: the detour</h3>
-<p>Click an attempt to see which names it manages to place. The numbers for the real puzzle input come from our actual run of each attempt.</p>
-<table class="attempts" id="attempts"></table>
-<div class="split" style="margin-top:.8rem">
-  <svg id="p2Graph" viewBox="0 0 400 320"></svg>
-  <svg id="p2Plot" viewBox="0 0 400 320"></svg>
-</div>
-<p id="p2Caption" class="caption"></p>
+<section class="reveal">
+  <h2><span class="num">4.</span>Part 2: step back, it's linear algebra</h2>
+  <p>Every line is a <em>linear equation</em>. Gauss–Jordan elimination, with only two row operations, finds out everything the equations pin down. <code>X</code> is known exactly when its pivot row mentions no other name.</p>
+  <div class="panel">
+    <div class="rowops">
+      <div class="rcard"><b>1. swap</b><br>not needed: each pivot row is looked up by its name in a <code>Map</code></div>
+      <div class="rcard"><b>2. scale</b><br><code>k·row</code>, and <code>normalize</code> = scale by 1/gcd</div>
+      <div class="rcard"><b>3. add</b><br><code>row₁ + row₂</code>; terms that cancel are dropped</div>
+    </div>
+    <div class="controls"><button id="lsPrev">◀</button><span id="lsStep"></span><button id="lsNext">▶</button><input id="lsSlider" type="range" min="0" value="0"><button id="lsPlay">▶ play</button></div>
+    <div id="lsDetail"></div>
+    <h3>Pivot rows</h3>
+    <div id="lsPivots" class="scroll"></div>
+    <p id="lsVerdict" class="verdict"></p>
+  </div>
+</section>
 
-<h3>Part 2: the linear solver, one equation at a time</h3>
-<div class="rowops">
-  <div class="card"><b>1. swap</b><br>not needed: each pivot row is looked up by its name in a <code>Map</code></div>
-  <div class="card"><b>2. scale</b><br><code>k·row</code>, and <code>normalize</code> = scale by 1/gcd</div>
-  <div class="card"><b>3. add</b><br><code>row₁ + row₂</code>; terms that cancel are dropped</div>
-</div>
-<div class="controls">
-  <button id="lsPrev">◀</button>
-  <span id="lsStep"></span>
-  <button id="lsNext">▶</button>
-  <input id="lsSlider" type="range" min="0" value="0">
-</div>
-<div id="lsDetail"></div>
-<h3>Pivot rows</h3>
-<div id="lsPivots" class="scroll"></div>
-<p id="lsVerdict" class="verdict"></p>
+<section class="reveal">
+  <h2><span class="num">5.</span>Under the hood</h2>
+  <details>
+    <summary>The math behind it</summary>
+    <ul>
+      <li><strong>Each line as an equation</strong> (x and y share the coefficients, each has its own constant):
+        <code>At</code>: <code>n = c</code>, <code>Offset</code>: <code>n − from = d</code>, <code>Between</code>: <code>2n − a − b = 0</code>. The last one is <code>n = (a+b)/2</code> multiplied by 2 so no fractions appear. Equations have no direction, so the same equation can be solved for <code>n</code>, <code>a</code> or <code>b</code>.</li>
+      <li><strong>Elementary row operations</strong>: swapping two equations, scaling one by a non-zero <code>k</code>, or adding a multiple of one to another never changes the set of solutions. Here pivots are stored in a <code>Map</code> keyed by name, so rows have no order and swapping is never needed.</li>
+      <li><strong>Fraction-free elimination</strong>: textbook elimination divides the pivot row by its pivot coefficient, which brings in fractions. <code>eliminate</code> cross-multiplies instead, <code>p·row − c·pivot</code>, and <code>normalize</code> divides out the gcd so the numbers stay small. Bareiss's algorithm (1968) is the systematic version of this.</li>
+      <li><strong>When is a name determined?</strong> In reduced row echelon form, every non-pivot name is <em>free</em>: you can pick its value and the rest of the system still has a solution. So a name is fixed by the equations exactly when its pivot row contains no free names. Equivalently, its unit vector lies in the row space of the system.</li>
+      <li><strong>Why the rules were never going to be enough</strong>: "same midpoint", "same offset" and "same left-hand side" are each one specific way of subtracting two equations. Elimination tries every combination of every equation. The patches were rediscovering linear algebra one case at a time.</li>
+      <li><strong>Cost</strong>: about 800 equations and 900 names, with sparse rows in a <code>Map</code>. Every equation is reduced against every pivot, so this is roughly <code>O(n²)</code> row operations, which takes a few seconds in <code>fsi</code>.</li>
+    </ul>
+  </details>
+</section>
 
 <script>
+  /* ---------- shared page effects: starfield, small burst, scroll reveal, autoplay ---------- */
+  const FX = (() => {
+    if (typeof document === 'undefined') return null;
+    const $ = id => document.getElementById(id);
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    (() => {
+      const cv = $('stars'), ctx = cv.getContext('2d'); let stars = [];
+      const resize = () => { cv.width = innerWidth; cv.height = innerHeight;
+        stars = Array.from({ length: Math.round(innerWidth * innerHeight / 7000) }, () => ({ x: Math.random() * cv.width, y: Math.random() * cv.height, r: Math.random() * 1.2 + .2, p: Math.random() * 6.28, s: Math.random() * .0015 + .0004 })); };
+      resize(); addEventListener('resize', resize);
+      const frame = t => { ctx.clearRect(0, 0, cv.width, cv.height); ctx.fillStyle = '#fff';
+        for (const s of stars) { ctx.globalAlpha = .2 + .6 * Math.abs(Math.sin(s.p + t * s.s)); ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, 6.28); ctx.fill(); }
+        if (!reduced) requestAnimationFrame(frame); };
+      requestAnimationFrame(frame);
+    })();
+    const burst = (() => {
+      const cv = $('fx'), ctx = cv.getContext('2d'), ps = []; let running = false;
+      const resize = () => { cv.width = innerWidth; cv.height = innerHeight; }; resize(); addEventListener('resize', resize);
+      const loop = () => { ctx.clearRect(0, 0, cv.width, cv.height);
+        for (let i = ps.length - 1; i >= 0; i--) { const p = ps[i]; p.x += p.vx; p.y += p.vy; p.vy += .05; p.life--;
+          if (p.life <= 0) { ps.splice(i, 1); continue; } ctx.globalAlpha = p.life / 60; ctx.fillStyle = p.c; ctx.fillRect(p.x, p.y, 2.5, 2.5); }
+        if (ps.length) requestAnimationFrame(loop); else { running = false; ctx.clearRect(0, 0, cv.width, cv.height); } };
+      return el => { if (reduced || !el) return; const b = el.getBoundingClientRect(), x = b.left + b.width / 2, y = b.top + b.height / 2;
+        for (let i = 0; i < 30; i++) { const a = Math.random() * 6.28, v = 1 + Math.random() * 2.5; ps.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 40 + Math.random() * 20, c: ['#ffd700', '#00cc00', '#ffff66'][i % 3] }); }
+        if (!running) { running = true; requestAnimationFrame(loop); } };
+    })();
+    const onVisible = (el, fn) => new IntersectionObserver((es, o) => es.forEach(e => { if (e.isIntersecting) { fn(); o.disconnect(); } }), { threshold: .25 }).observe(el);
+    document.querySelectorAll('.reveal').forEach(el => onVisible(el, () => el.classList.add('visible')));
+    const wait = ms => new Promise(r => setTimeout(r, reduced ? 0 : ms));
+    /* stepper: wires a play button to a step function that returns false when it reached the end */
+    const player = (btn, step, ms, onDone) => {
+      let timer = null;
+      const stop = () => { clearInterval(timer); timer = null; btn.textContent = '▶ play'; };
+      btn.onclick = () => {
+        if (timer) return stop();
+        btn.textContent = '⏸ pause';
+        timer = setInterval(() => { if (!step()) { stop(); onDone?.(); } }, ms);
+      };
+      return { stop, start: () => { if (!timer) btn.onclick(); } };
+    };
+    return { burst, onVisible, wait, reduced, player };
+  })();
+
   // ---------- puzzle logic (mirrors part1.fsx / part2.fsx) ----------
   function parse(text) {
     return text.split(/\r?\n/).map(l => l.trim()).filter(Boolean).map(line => {
@@ -566,10 +632,11 @@
       const { attempts, total, target } = state;
       $('attempts').innerHTML = attempts.map((a, k) => `
         <tr data-k="${k}"><td>${a.name}</td>
-        <td style="width:30%"><div class="bar"><div style="width:${100 * a.known.size / total}%"></div></div></td>
+        <td style="width:30%"><div class="bar"><div style="width:0" data-w="${100 * a.known.size / total}"></div></div></td>
         <td style="white-space:nowrap">${a.known.size}/${total}</td>
         <td class="${a.solvedTarget ? 'ok' : 'bad'}" style="white-space:nowrap">${target} ${a.solvedTarget ? '✓' : '✗'}</td></tr>`).join('');
       $('attempts').querySelectorAll('tr').forEach(tr => tr.onclick = () => { state.attempt = +tr.dataset.k; renderAttempt(); });
+      if (barsShown) growBars();
     }
 
     function renderAttempt() {
@@ -626,10 +693,29 @@
     $('lsNext').onclick = () => { state.lsAt++; renderSolver(); };
     $('lsSlider').oninput = e => { state.lsAt = +e.target.value; renderSolver(); };
     $('apply').onclick = apply;
+    let barsShown = false;
+    function growBars() { requestAnimationFrame(() => requestAnimationFrame(() => $('attempts').querySelectorAll('.bar div').forEach(b => b.style.width = b.dataset.w + '%'))); }
+    const p1Player = FX.player($('p1Play'), () => { if (state.p1At >= state.p1.length - 1) state.p1At = -1; state.p1At++; renderP1(); return state.p1At < state.p1.length - 1; }, 1100, () => FX.burst($('p1Plot')));
+    const lsPlayer = FX.player($('lsPlay'), () => { if (state.lsAt >= state.solved.steps.length - 1) state.lsAt = -1; state.lsAt++; renderSolver(); return state.lsAt < state.solved.steps.length - 1; }, 1300, () => { if (state.solved.valueOf(state.target)) FX.burst($('lsVerdict')); });
+    let tourToken = 0;
+    async function tour() {
+      const token = ++tourToken;
+      for (let k = 0; k < state.attempts.length; k++) {
+        if (token !== tourToken) return;
+        state.attempt = k; renderAttempt(); await FX.wait(2600);
+      }
+      if (state.attempts.at(-1).solvedTarget) FX.burst($('p2Plot'));
+    }
+    $('tour').onclick = tour;
+    $('attempts').addEventListener('click', () => tourToken++);
+    FX.onVisible($('p1Graph'), () => p1Player.start());
+    FX.onVisible($('attempts'), () => { barsShown = true; growBars(); tour(); });
+    FX.onVisible($('lsDetail'), () => lsPlayer.start());
     $('ex1').onclick = () => load(EXAMPLE1);
     $('ex2').onclick = () => load(EXAMPLE2);
     load(EXAMPLE2);
   }
+
 </script>
 </body>
 </html>

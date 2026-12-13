@@ -2,143 +2,157 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Day 8 – Word Pass: explainer</title>
 <style>
-  :root { --bg:#0f0f23; --fg:#cccccc; --dim:#666; --ok:#00cc00; --bad:#ff4444; --accent:#ffff66; --mid:#c39bd3; --off:#5dade2; }
-  body { background:var(--bg); color:var(--fg); font-family: "Source Code Pro", Consolas, monospace; max-width: 860px; margin: 2rem auto; padding: 0 1rem; line-height:1.5; }
-  h1, h2, h3 { color: var(--ok); font-weight: normal; }
-  h1 { text-shadow: 0 0 5px var(--ok); }
+  :root { --bg:#0f0f23; --fg:#cccccc; --dim:#666; --ok:#00cc00; --bad:#ff5555; --accent:#ffff66; --gold:#ffd700; --panel:#10101a; --line:#222; }
+  * { box-sizing: border-box; }
+  body { background: var(--bg); color: var(--fg); font-family: "Source Code Pro", Consolas, monospace; max-width: 900px; margin: 0 auto; padding: 0 1rem 5rem; line-height: 1.55; overflow-x: hidden; }
+  #stars, #fx { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; }
+  #stars { z-index: -1; } #fx { z-index: 50; }
+  h1, h2, h3 { font-weight: normal; }
+  h2 { color: var(--ok); text-shadow: 0 0 6px rgba(0,204,0,.6); margin-top: 3rem; }
+  h2 .num { color: var(--gold); text-shadow: 0 0 8px var(--gold); margin-right: .4rem; }
+  h3 { color: var(--ok); font-size: 1rem; margin: 1rem 0 .4rem; }
   code { color: var(--accent); }
-  pre { background:#10101a; border:1px solid #222; padding:.5rem .8rem; overflow-x:auto; font-size:.85rem; }
-  pre code { color: var(--fg); }
-  .controls { display:flex; gap:1rem; align-items:center; flex-wrap:wrap; margin: 1rem 0; }
-  input[type=text], select { background:#10101a; color:var(--fg); border:1px solid #333; padding:.3rem .5rem; font: inherit; }
+  pre { background: var(--panel); border: 1px solid var(--line); padding: .7rem 1rem; overflow-x: auto; font-size: .82rem; border-radius: 6px; }
+  pre code { color: var(--fg); } pre .kw { color: #ff79c6; } pre .cm { color: #6272a4; }
+  .hero { text-align: center; padding: 4rem 0 1rem; }
+  .hero .pre { color: var(--dim); letter-spacing: .3em; font-size: .85rem; }
+  .hero h1 { color: var(--ok); text-shadow: 0 0 8px var(--ok); font-size: clamp(1.6rem, 4.5vw, 2.6rem); margin: .5rem 0 1rem; }
+  .hero .tag { max-width: 640px; margin: 0 auto; }
+  .reveal { opacity: 0; transform: translateY(24px); transition: opacity .7s ease, transform .7s ease; }
+  .reveal.visible { opacity: 1; transform: none; }
+  .panel { background: rgba(16,16,26,.85); border: 1px solid var(--line); border-radius: 10px; padding: 1rem 1.2rem; margin: 1rem 0; box-shadow: 0 0 30px rgba(0,0,0,.4); }
+  .controls { display: flex; gap: .6rem; align-items: center; flex-wrap: wrap; margin: .8rem 0; justify-content: center; }
+  button { background: var(--panel); color: var(--ok); border: 1px solid #333; font: inherit; padding: .3rem .9rem; cursor: pointer; border-radius: 5px; transition: all .2s; }
+  button:hover:not(:disabled) { border-color: var(--gold); color: var(--gold); box-shadow: 0 0 12px rgba(255,215,0,.3); }
+  button:disabled { color: var(--dim); cursor: default; border-color: #222; }
+  button.on, button.sel { border-color: var(--accent); color: var(--accent); }
+  input[type=text], textarea, select { background: var(--panel); color: var(--fg); border: 1px solid #333; border-radius: 6px; padding: .35rem .55rem; font: inherit; }
+  textarea { width: 100%; resize: vertical; }
+  input[type=range] { accent-color: var(--gold); }
+  .big { font-size: 1.15rem; color: var(--gold); text-shadow: 0 0 8px rgba(255,215,0,.6); }
+  .caption { text-align: center; min-height: 3em; }
+  .error { color: var(--bad); }
+  .dim { color: var(--dim); }
+  details { border: 1px solid #333; border-radius: 8px; padding: .5rem 1rem; margin: 1rem 0; background: rgba(16,16,26,.8); }
+  summary { cursor: pointer; color: var(--ok); }
+  ul li, ol li { margin-bottom: .45rem; }
+  .verdict { text-align: center; font-size: 1.1rem; }
+  .verdict.ok { color: var(--ok); } .verdict.bad { color: var(--bad); }
+  .note { text-align: center; font-size: .8rem; color: var(--dim); }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } .reveal { opacity: 1; transform: none; } }
+
+  :root { --mid:#c39bd3; --off:#5dade2; }
+  .ok { color: var(--ok); } .bad { color: var(--bad); } .hl { color: var(--accent); }
   input[type=text] { width: 12rem; }
   input.short { width: 4rem; }
-  input[type=range] { flex:1; min-width: 160px; accent-color: var(--ok); }
-  button { background:#10101a; color:var(--ok); border:1px solid #333; font: inherit; padding:.2rem .7rem; cursor:pointer; }
-  button:hover { border-color: var(--ok); }
-  button:disabled { color: var(--dim); cursor: default; border-color:#222; }
-  button.sel { border-color: var(--accent); color: var(--accent); }
-  ol li { margin-bottom: .4rem; }
-  details { border:1px solid #333; padding:.5rem 1rem; margin: 1rem 0; }
-  summary { cursor:pointer; color: var(--ok); }
-  details ul li { margin-bottom: .4rem; }
-  .error { color: var(--bad); }
-  .caption { min-height: 3em; }
-  .verdict { font-size: 1.1rem; }
-  .ok { color: var(--ok); } .bad { color: var(--bad); } .dim { color: var(--dim); } .hl { color: var(--accent); }
-
-  .letters { display:flex; flex-wrap:wrap; gap:2px; background:#10101a; border:1px solid #222; padding:.4rem; }
-  .letters span { width:1.15em; text-align:center; cursor:pointer; border-bottom:3px solid transparent; position:relative; }
+  input[type=range] { flex: 1; min-width: 160px; }
+  label { font-size: .9rem; }
+  .letters { display: flex; flex-wrap: wrap; gap: 2px; background: #0a0a16; border: 1px solid #262640; border-radius: 6px; padding: .5rem; }
+  .letters span { width: 1.15em; text-align: center; cursor: pointer; border-bottom: 3px solid transparent; position: relative; border-radius: 2px; transition: background .3s, color .3s; }
+  .letters span.fresh { animation: drop .45s ease; }
+  @keyframes drop { from { transform: translateY(-10px) scale(1.4); opacity: 0; } }
   .letters .seed { color: var(--ok); }
-  .letters .odd { background:#1b1b30; }
-  .letters .even { background:#232340; }
-  .letters .src { color:#111; background: var(--accent); }
-  .letters .new { color:#111; background: var(--off); }
+  .letters .odd { background: #1b1b30; }
+  .letters .even { background: #232340; }
+  .letters .src { color: #111; background: var(--accent); }
+  .letters .new { color: #111; background: var(--off); }
   .letters .pw { border-bottom-color: var(--bad); }
-  .letters .chain { color:#111; background: var(--mid); }
+  .letters .chain { color: #111; background: var(--mid); box-shadow: 0 0 8px var(--mid); }
   .letters .chain.first { outline: 2px solid #fff; }
-  .legend span { display:inline-block; width:.8rem; height:.8rem; vertical-align:middle; margin: 0 .3rem 0 .8rem; }
-
-  .pwchars { display:flex; gap:.3rem; flex-wrap:wrap; }
-  .pwchars button { min-width: 2.2rem; }
-  .hops { width:100%; border-collapse: collapse; font-size:.9rem; }
-  .hops th { color: var(--dim); font-weight: normal; text-align:left; border-bottom:1px solid #333; padding:.2rem .4rem; }
-  .hops td { padding:.2rem .4rem; border-bottom:1px solid #1d1d2d; white-space:nowrap; }
-  .hops td.num { text-align:right; }
-  .bar { height: .7rem; background:#222; min-width: 140px; }
-  .bar div { height:100%; background: var(--mid); transition: width .4s; }
-
-  .props { width:100%; border-collapse: collapse; font-size:.9rem; }
-  .props th { color: var(--dim); font-weight: normal; text-align:left; border-bottom:1px solid #333; padding:.3rem .4rem; vertical-align:bottom; }
-  .props td { padding:.4rem; border-bottom:1px solid #1d1d2d; vertical-align:top; }
+  .legend { text-align: center; font-size: .82rem; }
+  .legend span { display: inline-block; width: .8rem; height: .8rem; vertical-align: middle; margin: 0 .3rem 0 .9rem; }
+  .fns { display: grid; grid-template-columns: repeat(3, 1fr); gap: .6rem; margin: .8rem 0; }
+  .fn { background: #0a0a16; border: 1px solid #262640; border-radius: 8px; padding: .5rem .7rem; font-size: .85rem; }
+  .fn b { color: var(--ok); font-weight: normal; }
+  @media (max-width: 700px) { .fns { grid-template-columns: 1fr; } }
+  .pwchars { display: flex; gap: .3rem; flex-wrap: wrap; justify-content: center; }
+  .pwchars button { min-width: 2.2rem; font-size: 1.1rem; }
+  .hops { width: 100%; border-collapse: collapse; font-size: .88rem; }
+  .hops th { color: var(--dim); font-weight: normal; text-align: left; border-bottom: 1px solid #333; padding: .2rem .4rem; }
+  .hops td { padding: .25rem .4rem; border-bottom: 1px solid #1d1d2d; white-space: nowrap; }
+  .hops tr.hop { animation: rowin .4s ease backwards; }
+  @keyframes rowin { from { opacity: 0; transform: translateX(-12px); } }
+  .hops td.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .bar { height: .7rem; background: #1d1d2d; border-radius: 4px; min-width: 140px; overflow: hidden; }
+  .bar div { height: 100%; width: 0; background: linear-gradient(90deg, var(--mid), var(--gold)); transition: width .8s cubic-bezier(.2,.9,.3,1.1); }
+  .props { width: 100%; border-collapse: collapse; font-size: .88rem; }
+  .props th { color: var(--dim); font-weight: normal; text-align: left; border-bottom: 1px solid #333; padding: .3rem .4rem; vertical-align: bottom; }
+  .props td { padding: .4rem; border-bottom: 1px solid #1d1d2d; vertical-align: top; }
   .props td:nth-child(2) { color: var(--accent); white-space: nowrap; }
-  .lab { display:grid; grid-template-columns: repeat(3, 1fr); gap:.6rem; }
+  .lab { display: grid; grid-template-columns: repeat(3, 1fr); gap: .6rem; }
   @media (max-width: 700px) { .lab { grid-template-columns: 1fr; } }
-  .lab label { display:block; font-size:.85rem; }
-  .lab select { width:100%; margin-top:.2rem; }
-  .results { width:100%; border-collapse: collapse; font-size:.85rem; margin-top:.6rem; }
-  .results td { padding:.3rem .4rem; border-bottom:1px solid #1d1d2d; vertical-align:top; }
-  .results td:first-child { white-space:nowrap; width: 18rem; }
+  .lab label { display: block; font-size: .85rem; }
+  .lab select { width: 100%; margin-top: .2rem; }
+  .results { width: 100%; border-collapse: collapse; font-size: .85rem; margin-top: .6rem; }
+  .results td { padding: .3rem .4rem; border-bottom: 1px solid #1d1d2d; vertical-align: top; }
+  .results td:first-child { white-space: nowrap; width: 18rem; }
   .results .out { white-space: pre-wrap; }
-  .cards { display:grid; grid-template-columns: repeat(3, 1fr); gap:.6rem; }
-  @media (max-width: 700px) { .cards { grid-template-columns: 1fr; } }
-  .cards .card { border:1px solid #333; padding:.5rem; font-size:.85rem; }
-  .cards .card b { color: var(--ok); font-weight: normal; }
+  .gcards { display: grid; grid-template-columns: repeat(3, 1fr); gap: .6rem; }
+  @media (max-width: 700px) { .gcards { grid-template-columns: 1fr; } }
+  .gcard { background: #0a0a16; border: 1px solid #262640; border-radius: 8px; padding: .5rem; font-size: .85rem; }
+  .gcard b { color: var(--ok); font-weight: normal; }
 </style>
 </head>
 <body>
-<h1>--- Day 8: Word Pass ---</h1>
+<canvas id="stars"></canvas>
+<canvas id="fx"></canvas>
 
-<h2>The idea</h2>
-<ol>
-  <li><strong>Part 1</strong>: just run the algorithm. Step <code>N</code> takes the <code>N</code> letters that start at the <code>N</code>th letter and appends them reversed. <code>step</code> does that, and <code>solve</code> keeps stepping until the string is long enough to read the password.</li>
-  <li><strong>Part 2</strong> adds <code>100000000000000</code> to the start. The string would need about 10¹⁴ letters, roughly 100 TB.</li>
-  <li><strong>The trick</strong>: every letter after the seed is a copy of an earlier letter. So never build the string. For each password letter, ask <em>"where was this copied from?"</em> and repeat until you land in the seed.</li>
-  <li>Answering that takes three small functions:
-    <ul>
-      <li><code>lengthAfter L n = L + n(n+1)/2</code>: the string length after <code>n</code> steps, for a seed of length <code>L</code>.</li>
-      <li><code>stepOf L p</code>: which step wrote position <code>p</code>. It counts up from 0 to the first step whose end lies past <code>p</code>. A result of 0 means <code>p</code> is in the seed.</li>
-      <li><code>origin L p</code>: step <code>n</code>'s block starts at <code>lengthAfter L (n−1)</code>, so <code>p</code> sits at offset <code>k</code> inside it. The block is a reversed copy of indices <code>n−1 … 2n−2</code>, so offset <code>k</code> came from <code>2n−2−k</code>.</li>
-    </ul>
-  </li>
-  <li><code>password</code> keeps applying <code>origin</code> until the position falls inside the seed, then reads the letter there. Each hop shrinks <code>p</code> from about <code>n²/2</code> to below <code>2n</code>, so even 10¹⁴ takes only a handful of hops.</li>
-</ol>
+<section class="hero">
+  <div class="pre">ADVENT OF CODE 2026 · DAY 8</div>
+  <h1>--- Day 8: Word Pass ---</h1>
+  <p class="tag">A string grows by copying pieces of itself backwards. Part 1 reads a password from it. Part 2 reads it from position 10¹⁴, where the string would be about 100 TB.</p>
+</section>
 
-<details>
-  <summary>Learn more: the math behind it</summary>
-  <ul>
-    <li><strong>Triangular numbers</strong>: the blocks have sizes 1, 2, …, n, and their sum is <code>n(n+1)/2</code> (Gauss's school trick). My first guess was <code>L + n</code>, one letter per step. The first property below disproved it on its first test.</li>
-    <li><strong>Why seeds need at least 2 letters</strong>: step <code>n</code> reads up to index <code>2n−2</code>, so the string needs at least <code>2n−1</code> letters by then. <code>L + (n−1)n/2 ≥ 2n−1</code> holds for every <code>n</code> as soon as <code>L ≥ 2</code>, and it is tight at <code>n = 2</code> and <code>n = 3</code>. With a 1-letter seed, step 2 already reads past the end.</li>
-    <li><strong>Why there are so few hops</strong>: a position <code>p ≈ n²/2</code> maps to an origin below <code>2n ≈ 2√(2p)</code>, so every hop roughly takes a square root. Starting from 10¹⁴ that goes ~10⁷, ~10⁴, ~10², … and reaches the seed within a few hops. <code>charAt</code> is tail recursive, and the fourth property below (<code>origin</code> points backwards) is exactly what guarantees it terminates.</li>
-    <li><strong>Cost</strong>: <code>stepOf</code> counts linearly up to <code>n ≈ √(2p) ≈ 1.4·10⁷</code> on the first hop, and the later hops are tiny. That's around 10⁸ loop iterations for the whole password, well under a second. Binary search or the quadratic formula would be faster, but they aren't needed, and the formula needs care with floating point near 10¹⁴.</li>
-    <li><strong><code>int64</code> is still needed</strong>: <code>p</code> itself is far beyond int32 (2.1·10⁹), and so is <code>n(n+1) ≈ 2·10¹⁴</code>.</li>
-  </ul>
-</details>
+<section class="reveal">
+  <h2><span class="num">1.</span>Part 1: just build the string</h2>
+  <p>Step <code>N</code> takes the <code>N</code> letters that start at the <code>N</code>th letter and appends them reversed. <code>step</code> does that, and <code>solve</code> keeps stepping until the string is long enough to read the password.</p>
+  <div class="panel">
+    <div class="controls"><button id="ex1">part 1 example (start 60)</button><button id="ex2">part 2 example (start 100000000000060)</button></div>
+    <div class="controls">
+      <label>seed <input id="seed" type="text"></label><label>password start <input id="start" type="text"></label>
+      <label>length <input id="length" type="text" class="short"></label><button id="apply">apply</button>
+    </div>
+    <div id="inputError" class="error"></div>
+    <p id="size" class="dim" style="text-align:center"></p>
+    <div class="controls"><button id="bPrev">◀</button><span id="bStep"></span><button id="bNext">▶</button><input id="bSlider" type="range" min="0" value="0"><button id="bPlay">▶ play</button></div>
+    <div class="legend">
+      <span style="background:var(--accent)"></span>copied by this step
+      <span style="background:var(--off)"></span>appended reversed
+      <span style="background:var(--mid)"></span>copy chain of the clicked letter
+      <span style="border-bottom:3px solid var(--bad);height:.4rem"></span>password
+    </div>
+    <div id="letters" class="letters"></div>
+    <p id="bCaption" class="caption"></p>
+    <p id="chainCaption" class="caption dim">Click a letter to follow it back to the seed.</p>
+  </div>
+</section>
 
-<h2>Try it</h2>
-<div class="controls">
-  Examples:
-  <button id="ex1">part 1 example (start 60)</button>
-  <button id="ex2">part 2 example (start 100000000000060)</button>
-</div>
-<div class="controls">
-  <label>seed <input id="seed" type="text"></label>
-  <label>password start <input id="start" type="text"></label>
-  <label>length <input id="length" type="text" class="short"></label>
-  <button id="apply">apply</button>
-</div>
-<div id="inputError" class="error"></div>
-<p id="size" class="dim"></p>
+<section class="reveal">
+  <h2><span class="num">2.</span>Part 2: don't build it, trace it</h2>
+  <p>Every letter after the seed is a copy of an earlier letter. So never build the string. For each password letter, ask <em>"where was this copied from?"</em> and repeat until you land in the seed. Three small functions answer that:</p>
+  <div class="fns">
+    <div class="fn"><b>lengthAfter L n</b><br><code>L + n(n+1)/2</code>: the length after <code>n</code> steps, for a seed of length <code>L</code>.</div>
+    <div class="fn"><b>stepOf L p</b><br>which step wrote position <code>p</code>: the first step whose end lies past <code>p</code>. 0 means the seed.</div>
+    <div class="fn"><b>origin L p</b><br>step <code>n</code>'s block is a reversed copy of indices <code>n−1 … 2n−2</code>, so offset <code>k</code> came from <code>2n−2−k</code>.</div>
+  </div>
+  <p><code>password</code> keeps applying <code>origin</code> until the position falls inside the seed. Each hop takes roughly a square root: from 10¹⁴ to ~10⁷, ~10⁴, ~10², and into the seed. Pick a password letter:</p>
+  <div class="panel">
+    <div id="pwChars" class="pwchars"></div>
+    <div class="controls"><button id="pwPlay">▶ trace every letter</button></div>
+    <table id="hops" class="hops"></table>
+    <p id="pwVerdict" class="verdict"></p>
+  </div>
+</section>
 
-<h3>Part 1: build the string</h3>
-<div class="controls">
-  <button id="bPrev">◀</button>
-  <span id="bStep"></span>
-  <button id="bNext">▶</button>
-  <input id="bSlider" type="range" min="0" value="0">
-</div>
-<div class="legend">
-  <span style="background:var(--accent)"></span>copied by this step (^)
-  <span style="background:var(--off)"></span>appended reversed (v)
-  <span style="background:var(--mid)"></span>copy chain of the clicked letter
-  <span style="border-bottom:3px solid var(--bad);height:.4rem"></span>password
-</div>
-<div id="letters" class="letters"></div>
-<p id="bCaption" class="caption"></p>
-<p id="chainCaption" class="caption dim">Click a letter to follow it back to the seed.</p>
-
-<h3>Part 2: follow each password letter back to the seed</h3>
-<div id="pwChars" class="pwchars"></div>
-<table id="hops" class="hops" style="margin-top:.6rem"></table>
-<p id="pwVerdict" class="verdict"></p>
-
-<h2>Property-based testing</h2>
+<section class="reveal">
+<h2><span class="num">3.</span>Property-based testing</h2>
 <p>I checked every assumption with an FsCheck property before writing the code it was about. To find the properties I used my <code>/pbt</code> heuristics: go through the eight patterns, then play the <strong>Enterprise Developer From Hell</strong> (EDFH). Imagine the laziest or most malicious implementation that would still pass, and add properties until no such implementation survives.</p>
 <p>It paid off right away. My first assumption, <code>lengthAfter L n = L + n</code>, failed on the first test: <code>seed=sk n=23 actual=278 expected=25</code>.</p>
 
-<table class="props">
+<div class="panel"><table class="props">
   <tr><th>#</th><th>Pattern</th><th>Property (plain language)</th><th>EDFH cheat it blocks / remaining weakness</th></tr>
   <tr><td>1</td><td>The test oracle</td>
     <td><code>length after N steps</code>: fold part 1's brute-force <code>step</code> n times, then compare the string's length with <code>lengthAfter</code>.</td>
@@ -152,7 +166,7 @@
   <tr><td>4</td><td>Some things never change (invariant)</td>
     <td><code>origin always points backwards</code>: <code>0 ≤ origin p &lt; p</code>.</td>
     <td>An <code>origin</code> that loops forever or points past the end. This is <code>charAt</code>'s termination argument, and it's checked up to ~10¹⁴, where building the string is impossible.</td></tr>
-</table>
+</table></div>
 
 <details>
   <summary>The F# properties</summary>
@@ -190,15 +204,15 @@ let ``origin always points backwards`` =
 </details>
 
 <h3>Generators: think in equivalence classes</h3>
-<div class="cards">
-  <div class="card"><b>positions</b><br>one of three classes: right around the end of the seed (<code>L−2 … L+1</code>), small (<code>0–100</code>), and huge (<code>~10¹⁴</code>, so overflow shows up). Without the first class, a <code>stepOf</code> that starts counting at 1 survived 22 tests.</div>
-  <div class="card"><b>distinctSeeds</b><br>2–26 different letters, so a wrong index can't find an equal letter by accident.</div>
-  <div class="card"><b>shrinkPair</b><br><code>Arb.fromGen</code> can't shrink. <code>Arb.fromGenShrink</code> with <code>shrinkPair</code> shrinks one half of the pair at a time and drops invalid candidates, so failures come out as e.g. <code>(2L, 0L)</code> instead of <code>(12L, 5L)</code>.</div>
+<div class="gcards">
+  <div class="gcard"><b>positions</b><br>one of three classes: right around the end of the seed (<code>L−2 … L+1</code>), small (<code>0–100</code>), and huge (<code>~10¹⁴</code>, so overflow shows up). Without the first class, a <code>stepOf</code> that starts counting at 1 survived 22 tests.</div>
+  <div class="gcard"><b>distinctSeeds</b><br>2–26 different letters, so a wrong index can't find an equal letter by accident.</div>
+  <div class="gcard"><b>shrinkPair</b><br><code>Arb.fromGen</code> can't shrink. <code>Arb.fromGenShrink</code> with <code>shrinkPair</code> shrinks one half of the pair at a time and drops invalid candidates, so failures come out as e.g. <code>(2L, 0L)</code> instead of <code>(12L, 5L)</code>.</div>
 </div>
 
 <h3>Play the Enterprise Developer From Hell</h3>
 <p>Swap in a broken implementation and run all four properties: 100 random tests each, then greedy shrinking, like <code>Check.QuickThrowOnFailure</code>. The mutants include ones I actually ran against the F# script. The random generator here is not FsCheck's, so the counterexamples differ from the script's.</p>
-<div class="lab">
+<div class="panel"><div class="lab">
   <label>lengthAfter<select id="mLa"></select></label>
   <label>stepOf<select id="mSo"></select></label>
   <label>origin<select id="mOr"></select></label>
@@ -208,7 +222,7 @@ let ``origin always points backwards`` =
   <button id="allCorrect">reset to correct</button>
   <span class="dim">random seed <span id="rngSeed"></span></span>
 </div>
-<table id="results" class="results"></table>
+<table id="results" class="results"></table></div>
 
 <h3>Patterns I didn't use</h3>
 <ul>
@@ -218,7 +232,67 @@ let ``origin always points backwards`` =
   <li><strong>Throw everything at it</strong>: these functions only ever receive values my own code computes, so garbage input wouldn't tell me anything useful.</li>
 </ul>
 
+
+</section>
+
+<section class="reveal">
+  <h2><span class="num">4.</span>Under the hood</h2>
+  <details>
+    <summary>The math behind it</summary>
+    <ul>
+      <li><strong>Triangular numbers</strong>: the blocks have sizes 1, 2, …, n, and their sum is <code>n(n+1)/2</code> (Gauss's school trick). My first guess was <code>L + n</code>, one letter per step. The first property above disproved it on its first test.</li>
+      <li><strong>Why seeds need at least 2 letters</strong>: step <code>n</code> reads up to index <code>2n−2</code>, so the string needs at least <code>2n−1</code> letters by then. <code>L + (n−1)n/2 ≥ 2n−1</code> holds for every <code>n</code> as soon as <code>L ≥ 2</code>, and it is tight at <code>n = 2</code> and <code>n = 3</code>. With a 1-letter seed, step 2 already reads past the end.</li>
+      <li><strong>Why there are so few hops</strong>: a position <code>p ≈ n²/2</code> maps to an origin below <code>2n ≈ 2√(2p)</code>, so every hop roughly takes a square root. <code>charAt</code> is tail recursive, and the fourth property (<code>origin</code> points backwards) is exactly what guarantees it terminates.</li>
+      <li><strong>Cost</strong>: <code>stepOf</code> counts linearly up to <code>n ≈ √(2p) ≈ 1.4·10⁷</code> on the first hop, and the later hops are tiny. That's around 10⁸ loop iterations for the whole password, well under a second. Binary search or the quadratic formula would be faster, but they aren't needed, and the formula needs care with floating point near 10¹⁴.</li>
+      <li><strong><code>int64</code> is still needed</strong>: <code>p</code> itself is far beyond int32 (2.1·10⁹), and so is <code>n(n+1) ≈ 2·10¹⁴</code>.</li>
+    </ul>
+  </details>
+</section>
+
 <script>
+  /* ---------- shared page effects: starfield, small burst, scroll reveal, autoplay ---------- */
+  const FX = (() => {
+    if (typeof document === 'undefined') return null;
+    const $ = id => document.getElementById(id);
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    (() => {
+      const cv = $('stars'), ctx = cv.getContext('2d'); let stars = [];
+      const resize = () => { cv.width = innerWidth; cv.height = innerHeight;
+        stars = Array.from({ length: Math.round(innerWidth * innerHeight / 7000) }, () => ({ x: Math.random() * cv.width, y: Math.random() * cv.height, r: Math.random() * 1.2 + .2, p: Math.random() * 6.28, s: Math.random() * .0015 + .0004 })); };
+      resize(); addEventListener('resize', resize);
+      const frame = t => { ctx.clearRect(0, 0, cv.width, cv.height); ctx.fillStyle = '#fff';
+        for (const s of stars) { ctx.globalAlpha = .2 + .6 * Math.abs(Math.sin(s.p + t * s.s)); ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, 6.28); ctx.fill(); }
+        if (!reduced) requestAnimationFrame(frame); };
+      requestAnimationFrame(frame);
+    })();
+    const burst = (() => {
+      const cv = $('fx'), ctx = cv.getContext('2d'), ps = []; let running = false;
+      const resize = () => { cv.width = innerWidth; cv.height = innerHeight; }; resize(); addEventListener('resize', resize);
+      const loop = () => { ctx.clearRect(0, 0, cv.width, cv.height);
+        for (let i = ps.length - 1; i >= 0; i--) { const p = ps[i]; p.x += p.vx; p.y += p.vy; p.vy += .05; p.life--;
+          if (p.life <= 0) { ps.splice(i, 1); continue; } ctx.globalAlpha = p.life / 60; ctx.fillStyle = p.c; ctx.fillRect(p.x, p.y, 2.5, 2.5); }
+        if (ps.length) requestAnimationFrame(loop); else { running = false; ctx.clearRect(0, 0, cv.width, cv.height); } };
+      return el => { if (reduced || !el) return; const b = el.getBoundingClientRect(), x = b.left + b.width / 2, y = b.top + b.height / 2;
+        for (let i = 0; i < 30; i++) { const a = Math.random() * 6.28, v = 1 + Math.random() * 2.5; ps.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 40 + Math.random() * 20, c: ['#ffd700', '#00cc00', '#ffff66'][i % 3] }); }
+        if (!running) { running = true; requestAnimationFrame(loop); } };
+    })();
+    const onVisible = (el, fn) => new IntersectionObserver((es, o) => es.forEach(e => { if (e.isIntersecting) { fn(); o.disconnect(); } }), { threshold: .25 }).observe(el);
+    document.querySelectorAll('.reveal').forEach(el => onVisible(el, () => el.classList.add('visible')));
+    const wait = ms => new Promise(r => setTimeout(r, reduced ? 0 : ms));
+    /* stepper: wires a play button to a step function that returns false when it reached the end */
+    const player = (btn, step, ms, onDone) => {
+      let timer = null;
+      const stop = () => { clearInterval(timer); timer = null; btn.textContent = '▶ play'; };
+      btn.onclick = () => {
+        if (timer) return stop();
+        btn.textContent = '⏸ pause';
+        timer = setInterval(() => { if (!step()) { stop(); onDone?.(); } }, ms);
+      };
+      return { stop, start: () => { if (!timer) btn.onclick(); } };
+    };
+    return { burst, onVisible, wait, reduced, player };
+  })();
+
   // ---------- puzzle logic (mirrors part2.fsx) ----------
   const lengthAfter = (L, n) => L + n * (n + 1) / 2;
   const CAP = 15_000_000; // the correct stepOf needs ~14.2 million for 10¹⁴
@@ -471,10 +545,11 @@ let ``origin always points backwards`` =
       $('pwChars').querySelectorAll('button').forEach(b => b.classList.toggle('sel', +b.dataset.i === char));
       const { hops, seedIndex } = traces[char];
       const maxLog = Math.log10(pw[char] + 1) || 1;
-      const bar = p => `<div class="bar"><div style="width:${100 * Math.log10(p + 1) / maxLog}%"></div></div>`;
+      const bar = p => `<div class="bar"><div data-w="${100 * Math.log10(p + 1) / maxLog}"></div></div>`;
       $('hops').innerHTML = `<tr><th>position p</th><th>step n</th><th>block starts at</th><th>offset k</th><th>origin 2n−2−k</th><th>p (log scale)</th></tr>` +
-        hops.map(h => `<tr><td class="num">${num(h.p)}</td><td class="num">${num(h.n)}</td><td class="num">${num(h.start)}</td><td class="num">${num(h.k)}</td><td class="num hl">${num(h.o)}</td><td>${bar(h.p)}</td></tr>`).join('') +
-        `<tr><td class="num">${num(seedIndex)}</td><td class="num dim">0</td><td colspan="3" class="dim">in the seed (p &lt; ${L})</td><td>${bar(seedIndex)}</td></tr>`;
+        hops.map((h, i) => `<tr class="hop" style="animation-delay:${i * .25}s"><td class="num">${num(h.p)}</td><td class="num">${num(h.n)}</td><td class="num">${num(h.start)}</td><td class="num">${num(h.k)}</td><td class="num hl">${num(h.o)}</td><td>${bar(h.p)}</td></tr>`).join('') +
+        `<tr class="hop" style="animation-delay:${hops.length * .25}s"><td class="num">${num(seedIndex)}</td><td class="num dim">0</td><td colspan="3" class="dim">in the seed (p &lt; ${L})</td><td>${bar(seedIndex)}</td></tr>`;
+      setTimeout(() => $('hops').querySelectorAll('.bar div').forEach(b => b.style.width = b.dataset.w + '%'), 60);
       const letters = traces.map(t => seed[t.seedIndex]).join('');
       $('pwVerdict').innerHTML = `${hops.length} hop${hops.length === 1 ? '' : 's'}: <code>seed[${seedIndex}]</code> = <span class="hl">${seed[seedIndex]}</span>. ` +
         `Password: <span class="ok">${letters.slice(0, char)}<span class="hl">${letters[char]}</span>${letters.slice(char + 1)}</span>`;
@@ -502,6 +577,7 @@ let ``origin always points backwards`` =
       rngSeed = (rngSeed * 1103515245 + 12345) % 2147483648;
       $('rngSeed').textContent = rngSeed;
       $('runProps').disabled = false;
+      if (!$('results').querySelector('.bad')) FX.burst($('results'));
     }
 
     $('bPrev').onclick = () => { state.at--; renderBuild(); };
@@ -509,6 +585,19 @@ let ``origin always points backwards`` =
     $('bSlider').oninput = e => { state.at = +e.target.value; renderBuild(); };
     $('letters').onclick = e => { const p = e.target.dataset.p; if (p === undefined) return; state.clicked = +p; renderBuild(); };
     $('apply').onclick = apply;
+    let prevLen = 0;
+    const markFresh = () => { const spans = $('letters').children; for (let i = prevLen; i < spans.length; i++) spans[i].classList.add('fresh'); prevLen = spans.length; };
+    const bPlayer = FX.player($('bPlay'), () => { if (state.at >= state.maxSteps) { state.at = -1; prevLen = 0; } state.at++; renderBuild(); markFresh(); return state.at < state.maxSteps; }, 700, () => FX.burst($('letters')));
+    let pwToken = 0;
+    async function traceAll() {
+      const token = ++pwToken;
+      for (let i = 0; i < state.pw.length; i++) { if (token !== pwToken) return; state.char = i; renderTrace(); await FX.wait(1500); }
+      FX.burst($('pwVerdict'));
+    }
+    $('pwPlay').onclick = traceAll;
+    $('pwChars').addEventListener('click', () => pwToken++);
+    FX.onVisible($('letters'), () => { state.at = 0; prevLen = 0; renderBuild(); bPlayer.start(); });
+    FX.onVisible($('hops'), traceAll);
     $('ex1').onclick = () => load('abcde', 60, 8);
     $('ex2').onclick = () => load('abcde', 100000000000060, 8);
     $('runProps').onclick = runAll;
@@ -517,6 +606,7 @@ let ``origin always points backwards`` =
   }
 
   if (typeof module !== 'undefined') module.exports = { lengthAfter, stepOf, origin, trace, build, PROPS, runProperty, implementation, rngOf, MUTANTS };
+
 </script>
 </body>
 </html>

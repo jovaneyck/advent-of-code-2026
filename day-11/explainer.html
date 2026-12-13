@@ -2,57 +2,141 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Day 11 – Sprawling Warehouse: explainer</title>
 <style>
-  :root { --bg:#0f0f23; --fg:#cccccc; --dim:#666; --ok:#00cc00; --bad:#ff4444; --accent:#ffff66; --mid:#c39bd3; --off:#5dade2; --keep:#3a3a55; }
-  body { background:var(--bg); color:var(--fg); font-family: "Source Code Pro", Consolas, monospace; max-width: 900px; margin: 2rem auto; padding: 0 1rem; line-height:1.5; }
-  h1, h2, h3 { color: var(--ok); font-weight: normal; }
-  h1 { text-shadow: 0 0 5px var(--ok); }
+  :root { --bg:#0f0f23; --fg:#cccccc; --dim:#666; --ok:#00cc00; --bad:#ff5555; --accent:#ffff66; --gold:#ffd700; --panel:#10101a; --line:#222; }
+  * { box-sizing: border-box; }
+  body { background: var(--bg); color: var(--fg); font-family: "Source Code Pro", Consolas, monospace; max-width: 900px; margin: 0 auto; padding: 0 1rem 5rem; line-height: 1.55; overflow-x: hidden; }
+  #stars, #fx { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; }
+  #stars { z-index: -1; } #fx { z-index: 50; }
+  h1, h2, h3 { font-weight: normal; }
+  h2 { color: var(--ok); text-shadow: 0 0 6px rgba(0,204,0,.6); margin-top: 3rem; }
+  h2 .num { color: var(--gold); text-shadow: 0 0 8px var(--gold); margin-right: .4rem; }
+  h3 { color: var(--ok); font-size: 1rem; margin: 1rem 0 .4rem; }
   code { color: var(--accent); }
-  pre { background:#10101a; border:1px solid #222; padding:.5rem .8rem; overflow-x:auto; font-size:.85rem; }
-  pre code { color: var(--fg); }
-  .controls { display:flex; gap:1rem; align-items:center; flex-wrap:wrap; margin: 1rem 0; }
-  textarea, select, input[type=text] { background:#10101a; color:var(--fg); border:1px solid #333; padding:.3rem .5rem; font: inherit; }
-  input[type=text] { width: 11rem; }
-  textarea { width: 100%; height: 9rem; box-sizing: border-box; }
-  input[type=range] { flex:1; min-width: 160px; accent-color: var(--ok); }
-  button { background:#10101a; color:var(--ok); border:1px solid #333; font: inherit; padding:.2rem .7rem; cursor:pointer; }
-  button:hover { border-color: var(--ok); }
-  button.sel { border-color: var(--accent); color: var(--accent); }
-  ol li { margin-bottom: .4rem; }
-  details { border:1px solid #333; padding:.5rem 1rem; margin: 1rem 0; }
-  summary { cursor:pointer; color: var(--ok); }
-  details ul li { margin-bottom: .4rem; }
+  pre { background: var(--panel); border: 1px solid var(--line); padding: .7rem 1rem; overflow-x: auto; font-size: .82rem; border-radius: 6px; }
+  pre code { color: var(--fg); } pre .kw { color: #ff79c6; } pre .cm { color: #6272a4; }
+  .hero { text-align: center; padding: 4rem 0 1rem; }
+  .hero .pre { color: var(--dim); letter-spacing: .3em; font-size: .85rem; }
+  .hero h1 { color: var(--ok); text-shadow: 0 0 8px var(--ok); font-size: clamp(1.6rem, 4.5vw, 2.6rem); margin: .5rem 0 1rem; }
+  .hero .tag { max-width: 640px; margin: 0 auto; }
+  .reveal { opacity: 0; transform: translateY(24px); transition: opacity .7s ease, transform .7s ease; }
+  .reveal.visible { opacity: 1; transform: none; }
+  .panel { background: rgba(16,16,26,.85); border: 1px solid var(--line); border-radius: 10px; padding: 1rem 1.2rem; margin: 1rem 0; box-shadow: 0 0 30px rgba(0,0,0,.4); }
+  .controls { display: flex; gap: .6rem; align-items: center; flex-wrap: wrap; margin: .8rem 0; justify-content: center; }
+  button { background: var(--panel); color: var(--ok); border: 1px solid #333; font: inherit; padding: .3rem .9rem; cursor: pointer; border-radius: 5px; transition: all .2s; }
+  button:hover:not(:disabled) { border-color: var(--gold); color: var(--gold); box-shadow: 0 0 12px rgba(255,215,0,.3); }
+  button:disabled { color: var(--dim); cursor: default; border-color: #222; }
+  button.on, button.sel { border-color: var(--accent); color: var(--accent); }
+  input[type=text], textarea, select { background: var(--panel); color: var(--fg); border: 1px solid #333; border-radius: 6px; padding: .35rem .55rem; font: inherit; }
+  textarea { width: 100%; resize: vertical; }
+  input[type=range] { accent-color: var(--gold); }
+  .big { font-size: 1.15rem; color: var(--gold); text-shadow: 0 0 8px rgba(255,215,0,.6); }
+  .caption { text-align: center; min-height: 3em; }
   .error { color: var(--bad); }
-  .caption { min-height: 3em; }
-  .ok { color: var(--ok); } .bad { color: var(--bad); } .dim { color: var(--dim); } .hl { color: var(--accent); } .mid { color: var(--mid); } .off { color: var(--off); }
-  .legend span { display:inline-block; width:.8rem; height:.8rem; vertical-align:middle; margin: 0 .3rem 0 .8rem; }
-  svg.chart { background:#10101a; border:1px solid #222; width:100%; display:block; }
+  .dim { color: var(--dim); }
+  details { border: 1px solid #333; border-radius: 8px; padding: .5rem 1rem; margin: 1rem 0; background: rgba(16,16,26,.8); }
+  summary { cursor: pointer; color: var(--ok); }
+  ul li, ol li { margin-bottom: .45rem; }
+  .verdict { text-align: center; font-size: 1.1rem; }
+  .verdict.ok { color: var(--ok); } .verdict.bad { color: var(--bad); }
+  .note { text-align: center; font-size: .8rem; color: var(--dim); }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } .reveal { opacity: 1; transform: none; } }
+
+  :root { --mid:#c39bd3; --off:#5dade2; --keep:#3a3a55; }
+  .ok { color: var(--ok); } .bad { color: var(--bad); } .hl { color: var(--accent); } .mid { color: var(--mid); } .off { color: var(--off); }
+  textarea { height: 9rem; }
+  input[type=text] { width: 11rem; }
+  input[type=range] { flex: 1; min-width: 160px; }
+  .legend { text-align: center; font-size: .82rem; }
+  .legend span { display: inline-block; width: .8rem; height: .8rem; vertical-align: middle; margin: 0 .3rem 0 .9rem; }
+  svg.chart { background: #0a0a16; border: 1px solid #262640; border-radius: 8px; width: 100%; display: block; }
   svg text { font-family: inherit; font-size: 11px; fill: var(--dim); }
-  .perf { width:100%; border-collapse: collapse; font-size:.9rem; }
-  .perf th { color: var(--dim); font-weight: normal; text-align:left; border-bottom:1px solid #333; padding:.3rem .4rem; }
-  .perf td { padding:.4rem; border-bottom:1px solid #1d1d2d; vertical-align:top; }
-  .perf td.num { text-align:right; white-space:nowrap; }
-  .program { font-size:.85rem; max-height: 16rem; overflow-y:auto; background:#10101a; border:1px solid #222; padding:.3rem 0; }
-  .program div { padding: 0 .8rem; white-space: pre; }
-  .program .now { background:#2a2a10; }
+  svg rect, svg line, svg circle, svg path, svg polyline { transition: opacity .3s; }
+  .perf { width: 100%; border-collapse: collapse; font-size: .88rem; }
+  .perf th { color: var(--dim); font-weight: normal; text-align: left; border-bottom: 1px solid #333; padding: .3rem .4rem; }
+  .perf td { padding: .4rem; border-bottom: 1px solid #1d1d2d; vertical-align: top; }
+  .perf td.num { text-align: right; white-space: nowrap; }
+  .program { font-size: .85rem; max-height: 16rem; overflow-y: auto; background: #0a0a16; border: 1px solid #262640; border-radius: 6px; padding: .3rem 0; margin-top: .6rem; }
+  .program div { padding: 0 .8rem; white-space: pre; transition: background .3s; }
+  .program .now { background: rgba(255,215,0,.12); box-shadow: inset 3px 0 0 var(--gold); }
   .program .skip { color: var(--dim); text-decoration: line-through; }
   .program .ran { color: var(--ok); }
-  .program .acc { float:right; color: var(--dim); }
+  .program .acc { float: right; color: var(--dim); }
+  #p2instr { text-align: center; }
+  #answers { color: var(--gold); }
 </style>
 </head>
 <body>
-<h1>--- Day 11: Sprawling Warehouse ---</h1>
+<canvas id="stars"></canvas>
+<canvas id="fx"></canvas>
 
-<h2>The idea</h2>
-<ol>
-  <li><strong>Part 1 is a tiny interpreter.</strong> Parse each line into an <code>Operation</code>, either <code>acc + X</code> or <code>X − acc</code>, and a <code>Condition</code>, which is always, <code>&lt; Y</code> or <code>&gt; Y</code>. Then fold over the program, starting with <code>acc = 2026</code>.</li>
-  <li><strong>Part 2 flips the question around.</strong> Which inputs <code>x</code> give <code>f(x) = 2026</code>? Every instruction either shifts a value, which is slope +1, or mirrors it, which is slope −1. The conditions only decide <em>where</em> that happens. So <code>f</code> is a zigzag of line pieces with slope ±1, and each piece crosses the line <code>y = 2026</code> at most once. <strong>The answer is the number of pieces that hit 2026.</strong></li>
-  <li><strong>Brute force is hopeless.</strong> Inputs are unbounded and the constants are around 10¹⁴. You can't even list the solutions, because there are about 2.4·10¹⁴ of them.</li>
-  <li><strong>Running backwards from 2026 fails too.</strong> I tried it first. A value can come from two places: the condition held and the instruction ran, or it didn't and the value passed through unchanged. So the set of candidates doubles, and doubles again.</li>
-  <li><strong>Count, don't list.</strong> Run forward over <em>all integers at once</em>. Keep a step function that says, for every value <code>v</code>, how many inputs currently sit on <code>v</code>. It starts at 1 everywhere. Each instruction cuts the function at its condition boundary, shifts or mirrors the part where the condition holds, and stacks it on the part that stays put. At the end, the count at 2026 is the answer.</li>
-</ol>
+<section class="hero">
+  <div class="pre">ADVENT OF CODE 2026 · DAY 11</div>
+  <h1>--- Day 11: Sprawling Warehouse ---</h1>
+  <p class="tag">A little program of conditional adds and mirrors turns a location ID into an item number. Part 1 runs it on 2026. Part 2 asks the reverse: how many location IDs end up at item 2026? About 2.4·10¹⁴ of them.</p>
+</section>
 
+<section class="reveal">
+  <h2><span class="num">1.</span>The program</h2>
+  <p>Each line parses into an <code>Operation</code>, either <code>acc + X</code> or <code>X − acc</code>, and a <code>Condition</code>: always, <code>&lt; Y</code> or <code>&gt; Y</code>. Every section below uses this program.</p>
+  <div class="panel">
+    <div class="controls"><button id="loadExample">load the example</button><span class="dim">Or paste your own program. Everything runs in your browser.</span></div>
+    <textarea id="input" spellcheck="false"></textarea>
+    <div class="controls"><button id="apply">apply</button><span id="answers"></span></div>
+    <div id="inputError" class="error"></div>
+  </div>
+</section>
+
+<section class="reveal">
+  <h2><span class="num">2.</span>Part 1: a tiny interpreter</h2>
+  <p>Fold over the program, starting with <code>acc = 2026</code>. Each instruction runs only if its condition holds.</p>
+  <div class="panel">
+    <div class="controls"><button id="p1prev">◀</button><button id="p1play">▶ play</button><button id="p1next">▶|</button><span id="p1stepNo" class="dim"></span><input id="p1slider" type="range" min="0" value="0"></div>
+    <div class="legend"><span style="background:var(--ok)"></span>instruction ran<span style="background:var(--dim)"></span>condition failed, skipped<span style="border-top:2px dashed var(--bad);height:0"></span>condition threshold</div>
+    <svg id="p1chart" class="chart" viewBox="0 0 860 260"></svg>
+    <p id="p1caption" class="caption"></p>
+    <div id="p1program" class="program"></div>
+  </div>
+</section>
+
+<section class="reveal">
+  <h2><span class="num">3.</span>Part 2 as a picture: a zigzag</h2>
+  <p>Flip the question: which inputs <code>x</code> give <code>f(x) = 2026</code>? Every instruction either shifts a value (slope +1) or mirrors it (slope −1); the conditions only decide <em>where</em>. So <code>f</code> is a zigzag of line pieces with slope ±1, and each piece crosses <code>y = 2026</code> at most once. Each green dot on the yellow line is a location ID that produces item 2026.</p>
+  <div class="panel">
+    <div class="controls">x from <input id="fFrom" type="text"> to <input id="fTo" type="text"><button id="fDraw">draw</button><span id="fHits"></span></div>
+    <svg id="fchart" class="chart" viewBox="0 0 860 300"></svg>
+    <p class="note">This only works for a window of inputs, because there are infinitely many. Brute force is hopeless, and running backwards from 2026 doubles the candidates at every conditional instruction.</p>
+  </div>
+</section>
+
+<section class="reveal">
+  <h2><span class="num">4.</span>Part 2: count, don't list</h2>
+  <p>Run forward over <em>all integers at once</em>. Keep a step function that says, for every value <code>v</code>, how many inputs currently sit on <code>v</code>; it starts at 1 everywhere. Each instruction cuts it at its condition boundary, shifts or mirrors the part where the condition holds (blue, top), and stacks it on the part that stays put (grey, bottom). At the end, the count at 2026 is the answer.</p>
+  <div class="panel">
+    <div class="controls"><button id="p2prev">◀</button><button id="p2play">▶ play</button><button id="p2next">▶|</button><span id="p2stepNo" class="dim"></span><input id="p2slider" type="range" min="1" value="1"></div>
+    <div class="controls">axis: <button id="axisSlots" class="sel">one slot per piece</button><button id="axisScale">to scale</button>
+      <span class="dim" id="axisHint">Slots give every piece the same width, so narrow pieces stay visible. The outer slots run to ±∞.</span></div>
+    <div class="controls" id="scaleRow" style="display:none">view from <input id="wFrom" type="text"> to <input id="wTo" type="text"><button id="wApply">zoom</button><button id="wAuto">auto</button></div>
+    <div class="legend"><span style="background:var(--keep)"></span>stays put<span style="background:var(--off)"></span>condition holds: moves<span style="border-top:2px dashed var(--bad);height:0"></span>condition boundary<span style="border-top:2px solid var(--accent);height:0"></span>2026</div>
+    <p id="p2instr" class="hl"></p>
+    <svg id="before" class="chart" viewBox="0 0 860 200"></svg>
+    <p class="dim" style="text-align:center;margin:.3rem 0" id="p2arrow"></p>
+    <svg id="after" class="chart" viewBox="0 0 860 200"></svg>
+    <p id="p2caption" class="caption"></p>
+  </div>
+</section>
+
+<section class="reveal">
+  <h2><span class="num">5.</span>Why it stays small</h2>
+  <p>The moved part's breakpoints are just the old ones, shifted or mirrored. The only new ones are the condition boundary and its image, so each instruction adds at most two pieces. Number of pieces after each instruction:</p>
+  <div class="panel"><svg id="growth" class="chart" viewBox="0 0 860 180"></svg></div>
+  <p class="note">Compare that with the backwards approach, where every conditional instruction can double the set: 2ⁿ points after n instructions.</p>
+</section>
+
+<section class="reveal">
+  <h2><span class="num">6.</span>Under the hood</h2>
 <details>
   <summary>Learn more: what was fast enough</summary>
   <table class="perf">
@@ -115,80 +199,52 @@ let execute (program: Instruction list) =
 let solve lines = execute (parse lines) |&gt; countAt 2026L</code></pre>
 </details>
 
-<h2>Try it</h2>
-<div class="controls">
-  <button id="loadExample">load the example</button>
-  <span class="dim">Or paste your own program. Everything runs in your browser.</span>
-</div>
-<textarea id="input" spellcheck="false"></textarea>
-<div class="controls">
-  <button id="apply">apply</button>
-  <span id="answers"></span>
-</div>
-<div id="inputError" class="error"></div>
-
-<h2>Part 1: run the program on 2026</h2>
-<div class="controls">
-  <button id="p1prev">◀</button>
-  <button id="p1play">▶ play</button>
-  <button id="p1next">▶|</button>
-  <span id="p1stepNo" class="dim"></span>
-  <input id="p1slider" type="range" min="0" value="0">
-</div>
-<div class="legend">
-  <span style="background:var(--ok)"></span>instruction ran
-  <span style="background:var(--dim)"></span>condition failed, skipped
-  <span style="border-top:2px dashed var(--bad);height:0"></span>condition threshold
-</div>
-<svg id="p1chart" class="chart" viewBox="0 0 860 260"></svg>
-<p id="p1caption" class="caption"></p>
-<div id="p1program" class="program"></div>
-
-<h2>Part 2 as a picture: where does f(x) hit 2026?</h2>
-<p>Each input <code>x</code> sits at the height of its output <code>f(x)</code>. All the line pieces have slope ±1. Each green dot on the yellow line is a location ID that produces item 2026.</p>
-<div class="controls">
-  x from <input id="fFrom" type="text"> to <input id="fTo" type="text">
-  <button id="fDraw">draw</button>
-  <span id="fHits"></span>
-</div>
-<svg id="fchart" class="chart" viewBox="0 0 860 300"></svg>
-<p class="dim">This only works for a window of inputs, because there are infinitely many. The next section counts all of them without drawing a single one.</p>
-
-<h2>Part 2: counting, one instruction at a time</h2>
-<p>The bars show <em>how many inputs currently sit on each value</em>. In the top chart, blue marks where the condition holds. That part moves. The bottom chart shows where it lands, stacked on the grey part that stayed put.</p>
-<div class="controls">
-  <button id="p2prev">◀</button>
-  <button id="p2play">▶ play</button>
-  <button id="p2next">▶|</button>
-  <span id="p2stepNo" class="dim"></span>
-  <input id="p2slider" type="range" min="1" value="1">
-</div>
-<div class="controls">
-  axis: <button id="axisSlots" class="sel">one slot per piece</button><button id="axisScale">to scale</button>
-  <span class="dim" id="axisHint">Slots give every piece the same width, so narrow pieces stay visible. The outer slots run to ±∞.</span>
-</div>
-<div class="controls" id="scaleRow" style="display:none">
-  view from <input id="wFrom" type="text"> to <input id="wTo" type="text">
-  <button id="wApply">zoom</button>
-  <button id="wAuto">auto</button>
-</div>
-<div class="legend">
-  <span style="background:var(--keep)"></span>stays put
-  <span style="background:var(--off)"></span>condition holds: moves
-  <span style="border-top:2px dashed var(--bad);height:0"></span>condition boundary
-  <span style="border-top:2px solid var(--accent);height:0"></span>2026
-</div>
-<p id="p2instr" class="hl"></p>
-<svg id="before" class="chart" viewBox="0 0 860 200"></svg>
-<p class="dim" style="text-align:center;margin:.3rem 0" id="p2arrow"></p>
-<svg id="after" class="chart" viewBox="0 0 860 200"></svg>
-<p id="p2caption" class="caption"></p>
-
-<h3>Why it stays small: number of pieces after each instruction</h3>
-<svg id="growth" class="chart" viewBox="0 0 860 180"></svg>
-<p class="dim">Compare that with the backwards approach, where every conditional instruction can double the set: 2ⁿ points after n instructions.</p>
+</section>
 
 <script>
+  /* ---------- shared page effects: starfield, small burst, scroll reveal, autoplay ---------- */
+  const FX = (() => {
+    if (typeof document === 'undefined') return null;
+    const $ = id => document.getElementById(id);
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    (() => {
+      const cv = $('stars'), ctx = cv.getContext('2d'); let stars = [];
+      const resize = () => { cv.width = innerWidth; cv.height = innerHeight;
+        stars = Array.from({ length: Math.round(innerWidth * innerHeight / 7000) }, () => ({ x: Math.random() * cv.width, y: Math.random() * cv.height, r: Math.random() * 1.2 + .2, p: Math.random() * 6.28, s: Math.random() * .0015 + .0004 })); };
+      resize(); addEventListener('resize', resize);
+      const frame = t => { ctx.clearRect(0, 0, cv.width, cv.height); ctx.fillStyle = '#fff';
+        for (const s of stars) { ctx.globalAlpha = .2 + .6 * Math.abs(Math.sin(s.p + t * s.s)); ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, 6.28); ctx.fill(); }
+        if (!reduced) requestAnimationFrame(frame); };
+      requestAnimationFrame(frame);
+    })();
+    const burst = (() => {
+      const cv = $('fx'), ctx = cv.getContext('2d'), ps = []; let running = false;
+      const resize = () => { cv.width = innerWidth; cv.height = innerHeight; }; resize(); addEventListener('resize', resize);
+      const loop = () => { ctx.clearRect(0, 0, cv.width, cv.height);
+        for (let i = ps.length - 1; i >= 0; i--) { const p = ps[i]; p.x += p.vx; p.y += p.vy; p.vy += .05; p.life--;
+          if (p.life <= 0) { ps.splice(i, 1); continue; } ctx.globalAlpha = p.life / 60; ctx.fillStyle = p.c; ctx.fillRect(p.x, p.y, 2.5, 2.5); }
+        if (ps.length) requestAnimationFrame(loop); else { running = false; ctx.clearRect(0, 0, cv.width, cv.height); } };
+      return el => { if (reduced || !el) return; const b = el.getBoundingClientRect(), x = b.left + b.width / 2, y = b.top + b.height / 2;
+        for (let i = 0; i < 30; i++) { const a = Math.random() * 6.28, v = 1 + Math.random() * 2.5; ps.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 40 + Math.random() * 20, c: ['#ffd700', '#00cc00', '#ffff66'][i % 3] }); }
+        if (!running) { running = true; requestAnimationFrame(loop); } };
+    })();
+    const onVisible = (el, fn) => new IntersectionObserver((es, o) => es.forEach(e => { if (e.isIntersecting) { fn(); o.disconnect(); } }), { threshold: .25 }).observe(el);
+    document.querySelectorAll('.reveal').forEach(el => onVisible(el, () => el.classList.add('visible')));
+    const wait = ms => new Promise(r => setTimeout(r, reduced ? 0 : ms));
+    /* stepper: wires a play button to a step function that returns false when it reached the end */
+    const player = (btn, step, ms, onDone) => {
+      let timer = null;
+      const stop = () => { clearInterval(timer); timer = null; btn.textContent = '▶ play'; };
+      btn.onclick = () => {
+        if (timer) return stop();
+        btn.textContent = '⏸ pause';
+        timer = setInterval(() => { if (!step()) { stop(); onDone?.(); } }, ms);
+      };
+      return { stop, start: () => { if (!timer) btn.onclick(); } };
+    };
+    return { burst, onVisible, wait, reduced, player };
+  })();
+
   // ---------- model: mirrors part1.fsx / part2.fsx, with BigInt ----------
   const EXAMPLE = `acc = acc + 48 if acc < 460
 acc = 1538 - acc
@@ -493,7 +549,7 @@ acc = acc + -359`;
         if (state.timers[key]) return stop();
         if (get() >= max()) set(min);
         btn.textContent = '⏸ pause';
-        state.timers[key] = setInterval(() => { if (get() >= max()) return stop(); set(get() + 1); draw(); }, 350);
+        state.timers[key] = setInterval(() => { if (get() >= max()) { stop(); FX.burst($(key === 'p1' ? 'p1chart' : 'after')); return; } set(get() + 1); draw(); }, 350);
       };
       $(`${key}prev`).onclick = () => { stop(); set(Math.max(min, get() - 1)); draw(); };
       $(`${key}next`).onclick = () => { stop(); set(Math.min(max(), get() + 1)); draw(); };
@@ -536,9 +592,12 @@ acc = acc + -359`;
     $('apply').onclick = () => load($('input').value, [-1000000, 1000000]);
     $('loadExample').onclick = () => load(EXAMPLE, [380, 540]);
     load(EXAMPLE, [380, 540]);
+    FX.onVisible($('p1chart'), () => { state.p1 = 0; drawP1(); $('p1play').click(); });
+    FX.onVisible($('before'), () => { state.p2 = 1; drawP2(); $('p2play').click(); });
   }
 
   if (typeof module !== 'undefined') module.exports = { parse, part1, part2, execute, normalize, EXAMPLE };
+
 </script>
 </body>
 </html>

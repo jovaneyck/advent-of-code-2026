@@ -2,128 +2,200 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Day 6 – Obscured Airfield: explainer</title>
 <style>
-  :root { --bg:#0f0f23; --fg:#cccccc; --dim:#666; --ok:#00cc00; --bad:#ff4444; --accent:#ffff66; }
-  body { background:var(--bg); color:var(--fg); font-family: "Source Code Pro", Consolas, monospace; max-width: 860px; margin: 2rem auto; padding: 0 1rem; line-height:1.5; }
-  h1, h2, h3 { color: var(--ok); font-weight: normal; }
-  h1 { text-shadow: 0 0 5px var(--ok); }
+  :root { --bg:#0f0f23; --fg:#cccccc; --dim:#666; --ok:#00cc00; --bad:#ff5555; --accent:#ffff66; --gold:#ffd700; --panel:#10101a; --line:#222; }
+  * { box-sizing: border-box; }
+  body { background: var(--bg); color: var(--fg); font-family: "Source Code Pro", Consolas, monospace; max-width: 900px; margin: 0 auto; padding: 0 1rem 5rem; line-height: 1.55; overflow-x: hidden; }
+  #stars, #fx { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; }
+  #stars { z-index: -1; } #fx { z-index: 50; }
+  h1, h2, h3 { font-weight: normal; }
+  h2 { color: var(--ok); text-shadow: 0 0 6px rgba(0,204,0,.6); margin-top: 3rem; }
+  h2 .num { color: var(--gold); text-shadow: 0 0 8px var(--gold); margin-right: .4rem; }
+  h3 { color: var(--ok); font-size: 1rem; margin: 1rem 0 .4rem; }
   code { color: var(--accent); }
-  .controls { display:flex; gap:1rem; align-items:center; flex-wrap:wrap; margin: 1rem 0; }
-  input[type=text], textarea { background:#10101a; color:var(--fg); border:1px solid #333; padding:.3rem .5rem; font: inherit; }
-  input[type=text] { width: 6rem; }
-  textarea { width: 100%; box-sizing: border-box; height: 8rem; resize: vertical; }
-  button { background:#10101a; color:var(--ok); border:1px solid #333; font: inherit; padding:.2rem .7rem; cursor:pointer; }
-  button:hover { border-color: var(--ok); }
-  button:disabled { color: var(--dim); cursor: default; border-color:#222; }
-  ol li { margin-bottom: .4rem; }
-  details { border:1px solid #333; padding:.5rem 1rem; margin: 1rem 0; }
-  summary { cursor:pointer; color: var(--ok); }
-  details ul li { margin-bottom: .4rem; }
+  pre { background: var(--panel); border: 1px solid var(--line); padding: .7rem 1rem; overflow-x: auto; font-size: .82rem; border-radius: 6px; }
+  pre code { color: var(--fg); } pre .kw { color: #ff79c6; } pre .cm { color: #6272a4; }
+  .hero { text-align: center; padding: 4rem 0 1rem; }
+  .hero .pre { color: var(--dim); letter-spacing: .3em; font-size: .85rem; }
+  .hero h1 { color: var(--ok); text-shadow: 0 0 8px var(--ok); font-size: clamp(1.6rem, 4.5vw, 2.6rem); margin: .5rem 0 1rem; }
+  .hero .tag { max-width: 640px; margin: 0 auto; }
+  .reveal { opacity: 0; transform: translateY(24px); transition: opacity .7s ease, transform .7s ease; }
+  .reveal.visible { opacity: 1; transform: none; }
+  .panel { background: rgba(16,16,26,.85); border: 1px solid var(--line); border-radius: 10px; padding: 1rem 1.2rem; margin: 1rem 0; box-shadow: 0 0 30px rgba(0,0,0,.4); }
+  .controls { display: flex; gap: .6rem; align-items: center; flex-wrap: wrap; margin: .8rem 0; justify-content: center; }
+  button { background: var(--panel); color: var(--ok); border: 1px solid #333; font: inherit; padding: .3rem .9rem; cursor: pointer; border-radius: 5px; transition: all .2s; }
+  button:hover:not(:disabled) { border-color: var(--gold); color: var(--gold); box-shadow: 0 0 12px rgba(255,215,0,.3); }
+  button:disabled { color: var(--dim); cursor: default; border-color: #222; }
+  button.on, button.sel { border-color: var(--accent); color: var(--accent); }
+  input[type=text], textarea, select { background: var(--panel); color: var(--fg); border: 1px solid #333; border-radius: 6px; padding: .35rem .55rem; font: inherit; }
+  textarea { width: 100%; resize: vertical; }
+  input[type=range] { accent-color: var(--gold); }
+  .big { font-size: 1.15rem; color: var(--gold); text-shadow: 0 0 8px rgba(255,215,0,.6); }
+  .caption { text-align: center; min-height: 3em; }
   .error { color: var(--bad); }
-  .caption { min-height: 3em; }
-  .verdict { font-size: 1.1rem; }
+  .dim { color: var(--dim); }
+  details { border: 1px solid #333; border-radius: 8px; padding: .5rem 1rem; margin: 1rem 0; background: rgba(16,16,26,.8); }
+  summary { cursor: pointer; color: var(--ok); }
+  ul li, ol li { margin-bottom: .45rem; }
+  .verdict { text-align: center; font-size: 1.1rem; }
   .verdict.ok { color: var(--ok); } .verdict.bad { color: var(--bad); }
+  .note { text-align: center; font-size: .8rem; color: var(--dim); }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } .reveal { opacity: 1; transform: none; } }
 
-  svg { display:block; width:100%; background:#10101a; border:1px solid #222; }
-  svg line { stroke:#555; stroke-width:1.5; }
-  svg line.off { stroke:#222; }
-  svg line.strong { stroke:#999; }
-  .node circle { fill:#2a2a3a; stroke:#555; }
-  .node text { fill:#ccc; text-anchor:middle; dominant-baseline:central; font-family: inherit; }
-  .node.gone { opacity:.12; }
-  .node.deg2 circle { fill:#e74c3c; } .node.deg3 circle { fill:#e67e22; } .node.deg4 circle { fill:#2ecc71; }
-  .node.placed circle { fill:#3498db; }
-  .node.hl circle { fill:var(--accent); }
-  .node.query circle { fill:#fff; stroke:var(--bad); stroke-width:3; }
-  .node.a1 circle { fill:#f1c40f; } .node.a2 circle { fill:#1abc9c; } .node.a3 circle { fill:#e056fd; }
+  input[type=text] { width: 6rem; }
+  textarea { height: 8rem; }
+  label { font-size: .9rem; }
+  svg.scene { display: block; width: 100%; background: #0a0a16; border: 1px solid #262640; border-radius: 8px; }
+  svg line { stroke: #555; stroke-width: 1.5; transition: stroke .3s; }
+  svg line.off { stroke: #1d1d30; }
+  svg line.strong { stroke: #9a9ab0; }
+  .node circle { fill: #2a2a3a; stroke: #555; transition: fill .4s; }
+  .node text { fill: #ccc; text-anchor: middle; dominant-baseline: central; font-family: inherit; }
+  .node.gone { opacity: .12; transition: opacity .5s; }
+  .node.deg2 circle { fill: #e74c3c; } .node.deg3 circle { fill: #e67e22; } .node.deg4 circle { fill: #2ecc71; }
+  .node.placed circle { fill: #3498db; }
+  .node.hl circle { fill: var(--gold); filter: drop-shadow(0 0 6px var(--gold)); }
+  .node.query circle { fill: #fff; stroke: var(--bad); stroke-width: 3; filter: drop-shadow(0 0 8px var(--bad)); }
+  .node.a1 circle { fill: #f1c40f; } .node.a2 circle { fill: #1abc9c; } .node.a3 circle { fill: #e056fd; }
   .node.deg2 text, .node.deg3 text, .node.deg4 text, .node.placed text,
-  .node.hl text, .node.query text, .node.a1 text, .node.a2 text, .node.a3 text { fill:#111; font-weight:bold; }
-  svg .tick { fill:var(--dim); font-size:11px; font-family: inherit; }
-
-  .legend span { display:inline-block; width:.8rem; height:.8rem; border-radius:50%; vertical-align:middle; margin: 0 .3rem 0 .8rem; }
-  .orientations { display:grid; grid-template-columns: repeat(4, 1fr); gap:.6rem; }
-  .card { border:1px solid #333; padding:.4rem; font-size:.8rem; }
-  .card.fits { border-color: var(--ok); }
-  .card svg { border:none; }
-  .card .ok { color: var(--ok); } .card .bad { color: var(--bad); }
+  .node.hl text, .node.query text, .node.a1 text, .node.a2 text, .node.a3 text { fill: #111; font-weight: bold; }
+  svg .tick { fill: var(--dim); font-size: 11px; font-family: inherit; }
+  .legend { text-align: center; font-size: .82rem; }
+  .legend span { display: inline-block; width: .8rem; height: .8rem; border-radius: 50%; vertical-align: middle; margin: 0 .3rem 0 .9rem; }
+  .orientations { display: grid; grid-template-columns: repeat(4, 1fr); gap: .6rem; }
+  .ocard { border: 1px solid #333; border-radius: 8px; padding: .4rem; font-size: .78rem; background: #0a0a16; transition: border-color .3s, box-shadow .3s, transform .3s, opacity .3s; }
+  .ocard.scan { border-color: var(--accent); transform: translateY(-3px); }
+  .ocard.dimmed { opacity: .45; }
+  .ocard.fits.win { border-color: var(--ok); box-shadow: 0 0 18px rgba(0,204,0,.5); transform: scale(1.04); opacity: 1; }
+  .ocard svg { display: block; width: 100%; }
+  .ocard .ok { color: var(--ok); } .ocard .bad { color: var(--bad); }
+  @media (max-width: 640px) { .orientations { grid-template-columns: repeat(2, 1fr); } }
 </style>
 </head>
 <body>
-<h1>--- Day 6: Obscured Airfield ---</h1>
+<canvas id="stars"></canvas>
+<canvas id="fx"></canvas>
 
-<h2>The idea</h2>
-<ol>
-  <li>The manual may list a wire on only one side (<code>7-8</code> doesn't mean line 8 mentions 7), so first build an undirected adjacency map.</li>
-  <li><strong>Part 1</strong>, <code>center</code>: count the connections. Corners have 2, edges 3, interior lights 4. Peel off every light with fewer than 4, drop the wires to it and repeat. The outer ring goes each round, like peeling an onion. The last light left is the middle.</li>
-  <li><strong>Part 2</strong>, <code>layout</code>: give every light a position in <em>some</em> orientation. Row 1 is the walk from a corner along the edge to the next corner. The light below each light is its only neighbour that isn't in the current row or the one above.</li>
-  <li><code>findPositionOf</code>: a square grid can only be rotated and flipped in 8 ways. Try each one, slide it so light 1 lands on its target, and keep the one where lights 2 and 3 also land on theirs.</li>
-</ol>
+<section class="hero">
+  <div class="pre">ADVENT OF CODE 2026 · DAY 6</div>
+  <h1>--- Day 6: Obscured Airfield ---</h1>
+  <p class="tag">The runway lights form a square grid, but the manual only says which light is wired to which, with the IDs shuffled. Find the middle light, then figure out where every light really is.</p>
+</section>
 
-<details>
-  <summary>Learn more: the math behind it</summary>
-  <ul>
-    <li><strong>Grid graph</strong>: the lights form the Cartesian product of two paths, <code>P<sub>n</sub> □ P<sub>n</sub></code>. The manual describes that graph with its vertices shuffled.</li>
-    <li><strong>Onion decomposition</strong> (Hébert-Dufresne, Grochow &amp; Allard, 2016): repeatedly removing the vertices below a degree threshold is the <em>k-core</em> procedure (Seidman, 1983). In a grid the 4-core is empty: everything goes eventually. What part 1 uses is the <em>order</em> in which vertices disappear, which is exactly the onion's layers.</li>
-    <li><strong>Graph center</strong>: the vertices with minimum <em>eccentricity</em>, the largest distance to any other vertex. In an odd <code>n×n</code> grid the eccentricity of <code>(i,j)</code> is <code>max(i, n−1−i) + max(j, n−1−j)</code>, which is smallest only in the middle cell. In an even grid there are 4 tied cells, and peeling ends with nothing left.</li>
-    <li><strong>Automorphisms</strong>: the grid graph's symmetry group is the dihedral group <code>D<sub>4</sub></code>, of order 8. So there are exactly 8 valid layouts. That's why trying 8 orientations covers every case, and why <code>isValidLayout</code> is as strong a test as checking concrete coordinates.</li>
-    <li><strong>Why three lights?</strong> A rigid motion of the plane is fixed by 3 points that aren't on one line. With only lights 1 and 2, the mirror image across the line through them would also fit. Solving for a 2×2 matrix from the two difference vectors (affine <em>point-set registration</em>) is the general version of this. It also handles scaling and arbitrary angles.</li>
-  </ul>
-</details>
+<section class="reveal">
+  <h2><span class="num">1.</span>The manual</h2>
+  <p>Each line lists a light and some of its neighbours. A wire may be listed on one side only (<code>7-8</code> doesn't mean line 8 mentions 7), so the first step builds an undirected adjacency map. Every section below uses this manual; try a random grid too.</p>
+  <div class="panel">
+    <div class="controls"><button id="ex">puzzle example</button><button data-n="5">random 5×5</button><button data-n="7">random 7×7</button><button data-n="9">random 9×9</button></div>
+    <textarea id="manual" spellcheck="false"></textarea>
+    <div class="controls">
+      <label>light 1 → <input id="t1" type="text"></label><label>light 2 → <input id="t2" type="text"></label>
+      <label>light 3 → <input id="t3" type="text"></label><label>find light <input id="query" type="text"></label>
+      <button id="apply">apply</button>
+    </div>
+    <div id="inputError" class="error"></div>
+  </div>
+</section>
 
-<h2>Try it</h2>
-<div class="controls">
-  Examples:
-  <button id="ex">puzzle example</button>
-  <button data-n="5">random 5×5</button>
-  <button data-n="7">random 7×7</button>
-  <button data-n="9">random 9×9</button>
-</div>
-<textarea id="manual" spellcheck="false"></textarea>
-<div class="controls">
-  <label>light 1 → <input id="t1" type="text"></label>
-  <label>light 2 → <input id="t2" type="text"></label>
-  <label>light 3 → <input id="t3" type="text"></label>
-  <label>find light <input id="query" type="text"></label>
-  <button id="apply">apply</button>
-</div>
-<div id="inputError" class="error"></div>
+<section class="reveal">
+  <h2><span class="num">2.</span>Part 1: peel the onion</h2>
+  <p><code>center</code> counts each light's wires. Corners have 2, edges 3, interior lights 4. Remove every light with fewer than 4, drop the wires to it and count again. The outer ring goes each round, like peeling an onion, and the last light standing is the middle.</p>
+  <div class="panel">
+    <div class="legend"><span style="background:#e74c3c"></span>2 wires<span style="background:#e67e22"></span>3 wires<span style="background:#2ecc71"></span>4 wires</div>
+    <div class="controls"><button id="peelPrev">◀</button><span id="peelStep"></span><button id="peelNext">▶</button><button id="peelPlay">▶ play</button></div>
+    <svg id="peel" class="scene" viewBox="0 0 800 420"></svg>
+    <p id="peelCaption" class="caption"></p>
+  </div>
+</section>
 
-<h3>Part 1: peel the onion</h3>
-<div class="legend">
-  <span style="background:#e74c3c"></span>2 wires
-  <span style="background:#e67e22"></span>3 wires
-  <span style="background:#2ecc71"></span>4 wires
-</div>
-<div class="controls">
-  <button id="peelPrev">◀</button>
-  <span id="peelStep"></span>
-  <button id="peelNext">▶</button>
-</div>
-<svg id="peel" viewBox="0 0 800 420"></svg>
-<p id="peelCaption" class="caption"></p>
+<section class="reveal">
+  <h2><span class="num">3.</span>Part 2: untangle, row by row</h2>
+  <p><code>layout</code> gives every light a position in <em>some</em> orientation. Row 1 is the walk from a corner along the edge to the next corner. Then the light below each light is its only neighbour that isn't in the current row or the one above.</p>
+  <div class="panel">
+    <div class="controls"><button id="layoutPrev">◀</button><span id="layoutStep"></span><button id="layoutNext">▶</button><button id="layoutPlay">▶ play</button></div>
+    <svg id="layout" class="scene" viewBox="0 0 800 420"></svg>
+    <p id="layoutCaption" class="caption"></p>
+  </div>
+</section>
 
-<h3>Part 2: untangle, row by row</h3>
-<div class="controls">
-  <button id="layoutPrev">◀</button>
-  <span id="layoutStep"></span>
-  <button id="layoutNext">▶</button>
-</div>
-<svg id="layout" viewBox="0 0 800 420"></svg>
-<p id="layoutCaption" class="caption"></p>
+<section class="reveal">
+  <h2><span class="num">4.</span>Part 2: find the orientation</h2>
+  <p>A square grid can only be rotated and flipped in 8 ways. <code>findPositionOf</code> tries each one, slides it so light 1 lands on its target, and keeps the one where lights 2 and 3 land on theirs too.</p>
+  <div class="panel">
+    <div class="legend"><span style="background:#f1c40f"></span>light 1<span style="background:#1abc9c"></span>light 2<span style="background:#e056fd"></span>light 3</div>
+    <div id="orientations" class="orientations"></div>
+    <div class="controls"><button id="sweep">▶ check them again</button></div>
+  </div>
+</section>
 
-<h3>Part 2: find the orientation</h3>
-<p>
-  <span class="legend"><span style="background:#f1c40f"></span>light 1<span style="background:#1abc9c"></span>light 2<span style="background:#e056fd"></span>light 3</span>.
-  Each orientation is slid so light 1 lands on its target, then lights 2 and 3 are checked.
-</p>
-<div id="orientations" class="orientations"></div>
+<section class="reveal">
+  <h2><span class="num">5.</span>The answer</h2>
+  <div class="panel">
+    <svg id="result" class="scene" viewBox="0 0 800 420"></svg>
+    <p id="verdict" class="verdict"></p>
+  </div>
+</section>
 
-<h3>Result</h3>
-<svg id="result" viewBox="0 0 800 420"></svg>
-<p id="verdict" class="verdict"></p>
+<section class="reveal">
+  <h2><span class="num">6.</span>Under the hood</h2>
+  <details>
+    <summary>The math behind it</summary>
+    <ul>
+      <li><strong>Grid graph</strong>: the lights form the Cartesian product of two paths, <code>P<sub>n</sub> □ P<sub>n</sub></code>. The manual describes that graph with its vertices shuffled.</li>
+      <li><strong>Onion decomposition</strong> (Hébert-Dufresne, Grochow &amp; Allard, 2016): repeatedly removing the vertices below a degree threshold is the <em>k-core</em> procedure (Seidman, 1983). In a grid the 4-core is empty: everything goes eventually. What part 1 uses is the <em>order</em> in which vertices disappear, which is exactly the onion's layers.</li>
+      <li><strong>Graph center</strong>: the vertices with minimum <em>eccentricity</em>, the largest distance to any other vertex. In an odd <code>n×n</code> grid the eccentricity of <code>(i,j)</code> is <code>max(i, n−1−i) + max(j, n−1−j)</code>, which is smallest only in the middle cell. In an even grid there are 4 tied cells, and peeling ends with nothing left.</li>
+      <li><strong>Automorphisms</strong>: the grid graph's symmetry group is the dihedral group <code>D<sub>4</sub></code>, of order 8. So there are exactly 8 valid layouts. That's why trying 8 orientations covers every case.</li>
+      <li><strong>Why three lights?</strong> A rigid motion of the plane is fixed by 3 points that aren't on one line. With only lights 1 and 2, the mirror image across the line through them would also fit. Solving for a 2×2 matrix from the two difference vectors (affine <em>point-set registration</em>) is the general version of this.</li>
+    </ul>
+  </details>
+</section>
 
 <script>
+  /* ---------- shared page effects: starfield, small burst, scroll reveal, autoplay ---------- */
+  const FX = (() => {
+    if (typeof document === 'undefined') return null;
+    const $ = id => document.getElementById(id);
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    (() => {
+      const cv = $('stars'), ctx = cv.getContext('2d'); let stars = [];
+      const resize = () => { cv.width = innerWidth; cv.height = innerHeight;
+        stars = Array.from({ length: Math.round(innerWidth * innerHeight / 7000) }, () => ({ x: Math.random() * cv.width, y: Math.random() * cv.height, r: Math.random() * 1.2 + .2, p: Math.random() * 6.28, s: Math.random() * .0015 + .0004 })); };
+      resize(); addEventListener('resize', resize);
+      const frame = t => { ctx.clearRect(0, 0, cv.width, cv.height); ctx.fillStyle = '#fff';
+        for (const s of stars) { ctx.globalAlpha = .2 + .6 * Math.abs(Math.sin(s.p + t * s.s)); ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, 6.28); ctx.fill(); }
+        if (!reduced) requestAnimationFrame(frame); };
+      requestAnimationFrame(frame);
+    })();
+    const burst = (() => {
+      const cv = $('fx'), ctx = cv.getContext('2d'), ps = []; let running = false;
+      const resize = () => { cv.width = innerWidth; cv.height = innerHeight; }; resize(); addEventListener('resize', resize);
+      const loop = () => { ctx.clearRect(0, 0, cv.width, cv.height);
+        for (let i = ps.length - 1; i >= 0; i--) { const p = ps[i]; p.x += p.vx; p.y += p.vy; p.vy += .05; p.life--;
+          if (p.life <= 0) { ps.splice(i, 1); continue; } ctx.globalAlpha = p.life / 60; ctx.fillStyle = p.c; ctx.fillRect(p.x, p.y, 2.5, 2.5); }
+        if (ps.length) requestAnimationFrame(loop); else { running = false; ctx.clearRect(0, 0, cv.width, cv.height); } };
+      return el => { if (reduced || !el) return; const b = el.getBoundingClientRect(), x = b.left + b.width / 2, y = b.top + b.height / 2;
+        for (let i = 0; i < 30; i++) { const a = Math.random() * 6.28, v = 1 + Math.random() * 2.5; ps.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 40 + Math.random() * 20, c: ['#ffd700', '#00cc00', '#ffff66'][i % 3] }); }
+        if (!running) { running = true; requestAnimationFrame(loop); } };
+    })();
+    const onVisible = (el, fn) => new IntersectionObserver((es, o) => es.forEach(e => { if (e.isIntersecting) { fn(); o.disconnect(); } }), { threshold: .25 }).observe(el);
+    document.querySelectorAll('.reveal').forEach(el => onVisible(el, () => el.classList.add('visible')));
+    const wait = ms => new Promise(r => setTimeout(r, reduced ? 0 : ms));
+    /* stepper: wires a play button to a step function that returns false when it reached the end */
+    const player = (btn, step, ms, onDone) => {
+      let timer = null;
+      const stop = () => { clearInterval(timer); timer = null; btn.textContent = '▶ play'; };
+      btn.onclick = () => {
+        if (timer) return stop();
+        btn.textContent = '⏸ pause';
+        timer = setInterval(() => { if (!step()) { stop(); onDone?.(); } }, ms);
+      };
+      return { stop, start: () => { if (!timer) btn.onclick(); } };
+    };
+    return { burst, onVisible, wait, reduced, player };
+  })();
+
   // ---------- puzzle logic (mirrors part1.fsx / part2.fsx) ----------
   const byId = (a, b) => a - b;
   const sortedKeys = graph => [...graph.keys()].sort(byId);
@@ -410,7 +482,7 @@
       orientations.forEach(orientation => {
         const ok = fits(positions, orientation, targets);
         const card = document.createElement('div');
-        card.className = 'card' + (ok ? ' fits' : '');
+        card.className = 'ocard' + (ok ? ' fits' : '');
         const svg = svgEl('svg', { viewBox: '0 0 160 160' });
         const oriented = new Map([...positions].map(([id, p]) => [id, orientation.apply(p)]));
         drawStatic(svg, graph, oriented, [16, 16, 128, 128], anchorClass, Math.min(9, 60 / Math.sqrt(graph.size)));
@@ -453,11 +525,30 @@
     $('peelNext').onclick = () => { state.peel++; renderPeel(); };
     $('layoutPrev').onclick = () => { state.layout--; renderLayout(); };
     $('layoutNext').onclick = () => { state.layout++; renderLayout(); };
-    $('apply').onclick = apply;
-    $('ex').onclick = () => load(EXAMPLE);
-    document.querySelectorAll('[data-n]').forEach(b => b.onclick = () => load(randomPuzzle(Number(b.dataset.n))));
+    $('apply').onclick = () => { apply(); sweep(); };
+    const peelPlayer = FX.player($('peelPlay'), () => { if (state.peel >= state.rounds.length - 1) state.peel = -1; state.peel++; renderPeel(); return state.peel < state.rounds.length - 1; }, 1400, () => FX.burst($('peel')));
+    const layoutPlayer = FX.player($('layoutPlay'), () => { if (state.layout >= state.rows.length) state.layout = -1; state.layout++; renderLayout(); return state.layout < state.rows.length; }, 1200, () => FX.burst($('layout')));
+    let sweepToken = 0, sweepSeen = false;
+    async function sweep() {
+      if (!sweepSeen) return;
+      const token = ++sweepToken, cards = [...$('orientations').children];
+      cards.forEach(c => c.classList.remove('scan', 'dimmed', 'win'));
+      for (const c of cards) {
+        if (token !== sweepToken) return;
+        c.classList.add('scan'); await FX.wait(450); c.classList.remove('scan');
+        if (!c.classList.contains('fits')) c.classList.add('dimmed'); else { c.classList.add('win'); FX.burst(c); }
+      }
+    }
+    $('sweep').onclick = sweep;
+    FX.onVisible($('peel'), () => peelPlayer.start());
+    FX.onVisible($('layout'), () => layoutPlayer.start());
+    FX.onVisible($('orientations'), () => { sweepSeen = true; sweep(); });
+    FX.onVisible($('result'), () => FX.burst($('verdict')));
+    $('ex').onclick = () => { load(EXAMPLE); sweep(); };
+    document.querySelectorAll('[data-n]').forEach(b => b.onclick = () => { load(randomPuzzle(Number(b.dataset.n))); sweep(); });
     load(EXAMPLE);
   }
+
 </script>
 </body>
 </html>

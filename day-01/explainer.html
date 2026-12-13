@@ -2,73 +2,157 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Day 1 – Dusty Shed: explainer</title>
 <style>
-  :root { --bg:#0f0f23; --fg:#cccccc; --dim:#666; --ok:#00cc00; --bad:#ff4444; --accent:#ffff66; }
-  body { background:var(--bg); color:var(--fg); font-family: "Source Code Pro", Consolas, monospace; max-width: 860px; margin: 2rem auto; padding: 0 1rem; line-height:1.5; }
-  h1, h2, h3 { color: var(--ok); font-weight: normal; }
-  h1 { text-shadow: 0 0 5px var(--ok); }
+  :root { --bg:#0f0f23; --fg:#cccccc; --dim:#666; --ok:#00cc00; --bad:#ff5555; --accent:#ffff66; --gold:#ffd700; --tie:#ffb86c; --panel:#10101a; --line:#222; }
+  * { box-sizing: border-box; }
+  body { background: var(--bg); color: var(--fg); font-family: "Source Code Pro", Consolas, monospace; max-width: 900px; margin: 0 auto; padding: 0 1rem 5rem; line-height: 1.55; overflow-x: hidden; }
+  #stars, #fx { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; }
+  #stars { z-index: -1; } #fx { z-index: 50; }
+  h1, h2, h3 { font-weight: normal; }
+  h2 { color: var(--ok); text-shadow: 0 0 6px rgba(0,204,0,.6); margin-top: 3rem; }
+  h2 .num { color: var(--gold); text-shadow: 0 0 8px var(--gold); margin-right: .4rem; }
   code { color: var(--accent); }
-  .controls { display:flex; gap:1rem; align-items:center; flex-wrap:wrap; margin: 1rem 0; }
-  textarea { background:#10101a; color:var(--fg); border:1px solid #333; padding:.3rem .5rem; font: inherit; width: 100%; box-sizing: border-box; height: 6rem; resize: vertical; }
-  button { background:#10101a; color:var(--ok); border:1px solid #333; font: inherit; padding:.2rem .7rem; cursor:pointer; }
-  button:hover { border-color: var(--ok); }
+  pre { background: var(--panel); border: 1px solid var(--line); padding: .7rem 1rem; overflow-x: auto; font-size: .82rem; border-radius: 6px; }
+  pre code { color: var(--fg); } pre .kw { color: #ff79c6; } pre .cm { color: #6272a4; }
+  .hero { text-align: center; padding: 4rem 0 1rem; }
+  .hero .pre { color: var(--dim); letter-spacing: .3em; font-size: .85rem; }
+  .hero h1 { color: var(--ok); text-shadow: 0 0 8px var(--ok); font-size: clamp(1.6rem, 4.5vw, 2.6rem); margin: .5rem 0 1rem; }
+  .hero .tag { max-width: 620px; margin: 0 auto; }
+  .reveal { opacity: 0; transform: translateY(24px); transition: opacity .7s ease, transform .7s ease; }
+  .reveal.visible { opacity: 1; transform: none; }
+  .card { background: rgba(16,16,26,.85); border: 1px solid var(--line); border-radius: 10px; padding: 1rem 1.2rem; margin: 1rem 0; box-shadow: 0 0 30px rgba(0,0,0,.4); }
+  .controls { display: flex; gap: .7rem; align-items: center; flex-wrap: wrap; margin: .8rem 0; justify-content: center; }
+  button { background: var(--panel); color: var(--ok); border: 1px solid #333; font: inherit; padding: .3rem .9rem; cursor: pointer; border-radius: 5px; transition: all .2s; }
+  button:hover { border-color: var(--gold); color: var(--gold); box-shadow: 0 0 12px rgba(255,215,0,.3); }
   button.on { border-color: var(--accent); color: var(--accent); }
-  ol li { margin-bottom: .4rem; }
-  details { border:1px solid #333; padding:.5rem 1rem; margin: 1rem 0; }
-  summary { cursor:pointer; color: var(--ok); }
-  details ul li { margin-bottom: .4rem; }
+  input[type=range] { accent-color: var(--gold); }
+  textarea { background: var(--panel); color: var(--fg); border: 1px solid #333; border-radius: 6px; padding: .4rem .6rem; font: inherit; width: 100%; height: 6rem; resize: vertical; }
+  .big { font-size: 1.15rem; color: var(--gold); text-shadow: 0 0 8px rgba(255,215,0,.6); }
+  .caption { text-align: center; min-height: 1.6em; }
   .error { color: var(--bad); }
-  .verdict { font-size: 1.1rem; }
-  .verdict.ok { color: var(--ok); } .verdict.bad { color: var(--bad); }
-  .warn { color: #e67e22; }
+  .warn { color: var(--tie); }
+  .dim { color: var(--dim); }
+  details { border: 1px solid #333; border-radius: 8px; padding: .5rem 1rem; margin: 1rem 0; background: rgba(16,16,26,.8); }
+  summary { cursor: pointer; color: var(--ok); }
+  ul li, ol li { margin-bottom: .45rem; }
+  .legend { text-align: center; font-size: .85rem; }
+  .legend span.sw { display: inline-block; width: .85rem; height: .85rem; border-radius: 2px; vertical-align: middle; margin: 0 .3rem 0 .9rem; }
 
-  .bars { display:flex; flex-direction:column; gap:3px; margin: 1rem 0; }
-  .bar { display:flex; align-items:center; gap:.6rem; }
-  .bar .id { width: 4rem; text-align:right; }
-  .bar .fill { height: 1.1rem; background:#2a2a3a; transition: width .5s; min-width: 2px; }
-  .bar .n { color: var(--dim); font-size:.85rem; }
-  .bar.pick .fill { background: var(--ok); }
-  .bar.pick .id { color: var(--ok); }
-  .bar.tie .fill { background: #e67e22; }
-  .legend span { display:inline-block; width:.8rem; height:.8rem; vertical-align:middle; margin: 0 .3rem 0 .8rem; }
+  /* chips: the raw list */
+  .chips { display: flex; flex-wrap: wrap; gap: .4rem; justify-content: center; margin: .5rem 0 1.2rem; }
+  .chip { padding: .15rem .5rem; border-radius: 5px; border: 1px solid #333; background: #0a0a16; transition: all .3s; font-variant-numeric: tabular-nums; }
+  .chip.now { border-color: var(--gold); color: var(--gold); box-shadow: 0 0 12px rgba(255,215,0,.6); transform: translateY(-4px); }
+  .chip.done { opacity: .3; }
+  .flyer { position: fixed; z-index: 40; pointer-events: none; padding: .15rem .5rem; border-radius: 5px; border: 1px solid var(--gold); color: var(--gold); background: #0a0a16; box-shadow: 0 0 12px rgba(255,215,0,.6); transition: all .45s cubic-bezier(.5,0,.3,1); }
+
+  /* histogram columns */
+  .hist { display: flex; gap: .8rem; justify-content: center; align-items: flex-end; height: 190px; border-bottom: 1px solid #333; padding: 0 .5rem; }
+  .col { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; width: 3.2rem; height: 100%; }
+  .col .stack { display: flex; flex-direction: column-reverse; gap: 2px; width: 100%; }
+  .col .blk { height: 22px; border-radius: 3px; background: linear-gradient(180deg, #3a7a3a, #1d4d1d); animation: pop .35s ease; }
+  .col .cnt { color: var(--gold); font-size: .85rem; min-height: 1.3em; }
+  .ids { display: flex; gap: .8rem; justify-content: center; padding: 0 .5rem; }
+  .ids span { width: 3.2rem; text-align: center; }
+  @keyframes pop { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+
+  /* ranked bars */
+  .rank { position: relative; margin: .6rem 0; }
+  .rrow { position: absolute; left: 0; right: 0; display: flex; align-items: center; gap: .6rem; height: 26px; transition: top .7s cubic-bezier(.3,1.2,.4,1); }
+  .rrow .pos { width: 2rem; text-align: right; color: var(--dim); font-size: .8rem; }
+  .rrow .id { width: 3.2rem; text-align: right; }
+  .rrow .fill { height: 18px; border-radius: 3px; background: #2a2a3a; transition: width .6s, background .4s, box-shadow .4s; min-width: 3px; }
+  .rrow .n { color: var(--dim); font-size: .85rem; }
+  .rrow.pick .fill { background: var(--ok); box-shadow: 0 0 10px rgba(0,204,0,.6); }
+  .rrow.pick .id { color: var(--ok); }
+  .rrow.tie .fill { background: var(--tie); box-shadow: 0 0 10px rgba(255,184,108,.5); }
+  .rrow.tie .id { color: var(--tie); }
+  .eq { text-align: center; font-size: 1.25rem; min-height: 1.8em; }
+  .eq .ans { color: var(--gold); text-shadow: 0 0 10px rgba(255,215,0,.6); }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } .reveal { opacity: 1; transform: none; } }
 </style>
 </head>
 <body>
-<h1>--- Day 1: Dusty Shed ---</h1>
+<canvas id="stars"></canvas>
+<canvas id="fx"></canvas>
 
-<h2>The idea</h2>
-<ol>
-  <li><code>Seq.countBy int</code> turns the list of IDs into <code>(id, count)</code> pairs: a histogram.</li>
-  <li><strong>Part 1</strong>: <code>Seq.sortByDescending snd</code> puts the most common IDs first. Take 3 and multiply the IDs, not the counts.</li>
-  <li><strong>Part 2</strong>: the same, with <code>Seq.sortBy snd</code>, so the least common IDs come first.</li>
-</ol>
+<section class="hero">
+  <div class="pre">ADVENT OF CODE 2026 · DAY 1</div>
+  <h1>--- Day 1: Dusty Shed ---</h1>
+  <p class="tag">A list of IDs. Which ones show up most, and which least? Count them, sort them, multiply the top three.</p>
+</section>
 
-<details>
-  <summary>Learn more: the math behind it</summary>
-  <ul>
-    <li><strong>Frequency table</strong>: counting is one pass, <code>O(n)</code> with a hash map. The most common value is the <em>mode</em> of the list. Part 1 asks for the top-3 modes, part 2 for the 3 rarest values.</li>
-    <li><strong>Top-k selection</strong>: sorting all <code>m</code> distinct IDs costs <code>O(m log m)</code>. A heap of size <code>k</code> does it in <code>O(m log k)</code>, and quickselect in <code>O(m)</code> on average. With <code>m ≤ 1000</code> three-digit IDs, sorting is fine.</li>
-    <li><strong>Counting sort</strong>: the IDs are 3-digit numbers, so an array of 1000 counters works instead of a hash map. That's the bucket idea behind counting sort.</li>
-    <li><strong>Ties</strong>: "the three most common" is only well defined if the 3rd and 4th place have different counts. F#'s <code>sortBy</code> is <em>stable</em>, so a tie would go to whichever ID appears first in the list. The puzzle inputs avoid this. The chart below flags it in orange if your list has a tie.</li>
-  </ul>
-</details>
+<section class="reveal">
+  <h2><span class="num">1.</span>Count: build a histogram</h2>
+  <p><code>Seq.countBy int</code> walks the list once and keeps a counter per ID. Watch each ID drop into its bucket. The buckets appear in order of first appearance, just like <code>countBy</code>.</p>
+  <div class="card">
+    <div class="chips" id="chips"></div>
+    <div class="hist" id="hist"></div>
+    <div class="ids" id="histIds"></div>
+    <div class="controls">
+      <button id="cPlay">▶ Play</button><button id="cStep">⏭ Step</button><button id="cReset">↺ Reset</button>
+      <span class="dim">speed</span><input type="range" id="cSpeed" min="1" max="10" value="5">
+    </div>
+    <div class="caption" id="cCaption"></div>
+  </div>
+</section>
 
-<h2>Try it</h2>
-<div class="controls">
-  Examples:
-  <button id="ex">puzzle example</button>
-  <button id="random">random list</button>
-</div>
-<textarea id="ids" spellcheck="false"></textarea>
-<div id="inputError" class="error"></div>
-<div class="controls">
-  <button id="most" class="on">part 1: most common</button>
-  <button id="least">part 2: least common</button>
-</div>
-<div class="legend"><span style="background:var(--ok)"></span>picked<span style="background:#e67e22"></span>tied with a pick, but left out</div>
-<div id="bars" class="bars"></div>
-<p id="verdict" class="verdict"></p>
+<section class="reveal">
+  <h2><span class="num">2.</span>Rank: sort the buckets</h2>
+  <p>Part 1 sorts by count, highest first (<code>Seq.sortByDescending snd</code>). Part 2 uses <code>Seq.sortBy snd</code>, lowest first. Take 3 and multiply the <em>IDs</em>, not the counts.</p>
+  <div class="card">
+    <div class="controls"><button id="p1" class="on">part 1: most common</button><button id="p2">part 2: least common</button></div>
+    <div class="rank" id="rank"></div>
+    <div class="eq" id="eq"></div>
+  </div>
+</section>
+
+<section class="reveal">
+  <h2><span class="num">3.</span>The catch: ties</h2>
+  <p>"The three most common" only makes sense if 3rd and 4th place have different counts. F#'s <code>sortBy</code> is <em>stable</em>, so a tie silently goes to whichever ID appeared first in the list. The puzzle inputs avoid this, but it's easy to provoke:</p>
+  <div class="card">
+    <div class="controls"><button id="tieOn">add two more 78s</button><button id="tieOff">back to the example</button></div>
+    <div class="rank" id="tieRank"></div>
+    <div class="eq" id="tieEq"></div>
+  </div>
+</section>
+
+<section class="reveal">
+  <h2><span class="num">4.</span>Try it</h2>
+  <p>Paste your own list, one ID per line or separated by spaces.</p>
+  <div class="card">
+    <div class="controls"><button id="ex">puzzle example</button><button id="random">random list</button></div>
+    <textarea id="ids" spellcheck="false"></textarea>
+    <div id="inputError" class="error"></div>
+    <div class="controls"><button id="tp1" class="on">part 1: most common</button><button id="tp2">part 2: least common</button></div>
+    <div class="legend"><span class="sw" style="background:var(--ok)"></span>picked<span class="sw" style="background:var(--tie)"></span>tied with a pick, but left out</div>
+    <div class="rank" id="tryRank"></div>
+    <div class="eq" id="tryEq"></div>
+  </div>
+</section>
+
+<section class="reveal">
+  <h2><span class="num">5.</span>Under the hood</h2>
+  <details>
+    <summary>The math behind it</summary>
+    <ul>
+      <li><strong>Frequency table</strong>: counting is one pass, <code>O(n)</code> with a hash map. The most common value is the <em>mode</em> of the list. Part 1 asks for the top-3 modes, part 2 for the 3 rarest values.</li>
+      <li><strong>Top-k selection</strong>: sorting all <code>m</code> distinct IDs costs <code>O(m log m)</code>. A heap of size <code>k</code> does it in <code>O(m log k)</code>, and quickselect in <code>O(m)</code> on average. With <code>m ≤ 1000</code> three-digit IDs, sorting is fine.</li>
+      <li><strong>Counting sort</strong>: the IDs are 3-digit numbers, so an array of 1000 counters works instead of a hash map. That's the bucket idea behind counting sort.</li>
+    </ul>
+  </details>
+  <details>
+    <summary>The F# code</summary>
+<pre><code><span class="cm">// part 1</span>
+<span class="kw">let</span> solve (input : string seq) =
+    input |&gt; Seq.countBy int |&gt; Seq.sortByDescending snd |&gt; Seq.take 3 |&gt; Seq.map fst |&gt; Seq.reduce (*)
+
+<span class="cm">// part 2</span>
+<span class="kw">let</span> solve (input : string seq) =
+    input |&gt; Seq.countBy int |&gt; Seq.sortBy snd |&gt; Seq.take 3 |&gt; Seq.map fst |&gt; Seq.reduce (*)</code></pre>
+  </details>
+</section>
 
 <script>
   // ---------- puzzle logic (mirrors part1.fsx / part2.fsx) ----------
@@ -85,52 +169,168 @@
 
   const EXAMPLE = '57 57 55 57 76 78 57 45 43 78 43 76 43 78 57 45 57 76 43 43 76'.split(' ').join('\n');
 
+  if (typeof module !== 'undefined') module.exports = { parse, countBy, ranked, solve, EXAMPLE };
+
   // ---------- page ----------
   if (typeof document !== 'undefined') {
     const $ = id => document.getElementById(id);
-    let mostCommon = true;
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-    function render() {
-      const ids = parse($('ids').value);
-      $('inputError').textContent = '';
-      $('bars').innerHTML = '';
-      $('verdict').textContent = '';
-      if (ids.some(Number.isNaN)) { $('inputError').textContent = 'Expected one number per line.'; return; }
-      const order = ranked(ids, mostCommon);
-      if (order.length < 3) { $('inputError').textContent = 'Need at least 3 distinct IDs.'; return; }
+    /* subtle starfield */
+    (() => {
+      const cv = $('stars'), ctx = cv.getContext('2d'); let stars = [];
+      const resize = () => { cv.width = innerWidth; cv.height = innerHeight;
+        stars = Array.from({ length: Math.round(innerWidth * innerHeight / 7000) }, () => ({ x: Math.random() * cv.width, y: Math.random() * cv.height, r: Math.random() * 1.2 + .2, p: Math.random() * 6.28, s: Math.random() * .0015 + .0004 })); };
+      resize(); addEventListener('resize', resize);
+      const frame = t => { ctx.clearRect(0, 0, cv.width, cv.height); ctx.fillStyle = '#fff';
+        for (const s of stars) { ctx.globalAlpha = .2 + .6 * Math.abs(Math.sin(s.p + t * s.s)); ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, 6.28); ctx.fill(); }
+        if (!reduced) requestAnimationFrame(frame); };
+      requestAnimationFrame(frame);
+    })();
 
-      const picked = order.slice(0, 3);
-      const edge = picked[2][1];
-      const max = Math.max(...order.map(([, n]) => n));
-      order.forEach(([id, n], i) => {
-        const row = document.createElement('div');
-        row.className = 'bar' + (i < 3 ? ' pick' : n === edge ? ' tie' : '');
-        row.innerHTML = `<span class="id">${id}</span><span class="fill" style="width:${60 * n / max}%"></span><span class="n">×${n}</span>`;
-        $('bars').appendChild(row);
-      });
+    /* one small burst, used when an animation finishes */
+    const burst = (() => {
+      const cv = $('fx'), ctx = cv.getContext('2d'), ps = []; let running = false;
+      const resize = () => { cv.width = innerWidth; cv.height = innerHeight; }; resize(); addEventListener('resize', resize);
+      const loop = () => { ctx.clearRect(0, 0, cv.width, cv.height);
+        for (let i = ps.length - 1; i >= 0; i--) { const p = ps[i]; p.x += p.vx; p.y += p.vy; p.vy += .05; p.life--;
+          if (p.life <= 0) { ps.splice(i, 1); continue; } ctx.globalAlpha = p.life / 60; ctx.fillStyle = p.c; ctx.fillRect(p.x, p.y, 2.5, 2.5); }
+        if (ps.length) requestAnimationFrame(loop); else { running = false; ctx.clearRect(0, 0, cv.width, cv.height); } };
+      return el => { if (reduced) return; const b = el.getBoundingClientRect(), x = b.left + b.width / 2, y = b.top + b.height / 2;
+        for (let i = 0; i < 30; i++) { const a = Math.random() * 6.28, v = 1 + Math.random() * 2.5; ps.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 40 + Math.random() * 20, c: ['#ffd700', '#00cc00', '#ffff66'][i % 3] }); }
+        if (!running) { running = true; requestAnimationFrame(loop); } };
+    })();
 
-      const tie = order.length > 3 && order[3][1] === edge;
-      const v = $('verdict');
-      v.className = 'verdict ' + (tie ? 'bad' : 'ok');
-      v.innerHTML = `${picked.map(([id]) => id).join(' × ')} = ${solve(ids, mostCommon)}` +
-        (tie ? `<br><span class="warn">⚠ The 3rd and 4th place both appear ${edge}×: the answer depends on which comes first in the list.</span>` : ' ✅');
+    const onVisible = (el, fn) => new IntersectionObserver((es, o) => es.forEach(e => { if (e.isIntersecting) { fn(); o.disconnect(); } }), { threshold: .3 }).observe(el);
+    document.querySelectorAll('.reveal').forEach(el => onVisible(el, () => el.classList.add('visible')));
+
+    /* animated count-up for the equation result */
+    const countUp = (el, target, then) => {
+      const st = performance.now();
+      const step = now => { const k = reduced ? 1 : Math.min(1, (now - st) / 700); el.textContent = Math.round(target * (1 - Math.pow(1 - k, 3)));
+        if (k < 1) requestAnimationFrame(step); else then?.(); };
+      requestAnimationFrame(step);
+    };
+
+    /* reusable ranked-bars widget: rows keep their DOM node per ID, so re-sorting animates */
+    function rankWidget(box, eqBox) {
+      const rows = new Map(), H = 28;
+      return (ids, mostCommon, celebrate) => {
+        const order = ranked(ids, mostCommon);
+        if (order.length < 3) { box.innerHTML = ''; rows.clear(); eqBox.textContent = ''; return 'Need at least 3 distinct IDs.'; }
+        const max = Math.max(...order.map(([, n]) => n)), edge = order[2][1];
+        const live = new Set(order.map(([id]) => id));
+        for (const [id, el] of rows) if (!live.has(id)) { el.remove(); rows.delete(id); }
+        order.forEach(([id, n], i) => {
+          let el = rows.get(id);
+          if (!el) { el = document.createElement('div'); el.className = 'rrow'; el.style.top = order.length * H + 'px';
+            el.innerHTML = '<span class="pos"></span><span class="id"></span><span class="fill"></span><span class="n"></span>'; box.appendChild(el); rows.set(id, el); el.offsetTop; }
+          el.className = 'rrow' + (i < 3 ? ' pick' : n === edge ? ' tie' : '');
+          el.style.top = i * H + 'px';
+          el.querySelector('.pos').textContent = '#' + (i + 1);
+          el.querySelector('.id').textContent = id;
+          el.querySelector('.fill').style.width = 55 * n / max + '%';
+          el.querySelector('.n').textContent = '×' + n;
+        });
+        box.style.height = order.length * H + 'px';
+        const picked = order.slice(0, 3).map(([id]) => id), tie = order.length > 3 && order[3][1] === edge;
+        eqBox.innerHTML = `${picked.join(' × ')} = <span class="ans">0</span>` +
+          (tie ? `<br><span class="warn" style="font-size:.85rem">⚠ 3rd and 4th place both appear ${edge}×: the stable sort keeps whichever came first in the list.</span>` : '');
+        const ans = eqBox.querySelector('.ans');
+        countUp(ans, solve(ids, mostCommon), () => celebrate && burst(ans));
+        return '';
+      };
     }
 
-    function randomList() {
-      const n = 6 + Math.floor(Math.random() * 6);
-      const ids = Array.from({ length: n }, () => 100 + Math.floor(Math.random() * 900));
-      return ids.flatMap((id, i) => Array(1 + i + Math.floor(Math.random() * 2)).fill(id))
-        .sort(() => Math.random() - .5).join('\n');
-    }
+    /* ---------- 1. counting animation ---------- */
+    (() => {
+      const ids = parse(EXAMPLE), counts = countBy(ids), maxN = Math.max(...counts.map(([, n]) => n));
+      const colOf = new Map();
+      $('chips').innerHTML = ids.map((id, i) => `<span class="chip" data-i="${i}">${id}</span>`).join('');
+      $('hist').innerHTML = ''; $('histIds').innerHTML = '';
+      let i = 0, timer = null;
+      const chips = [...$('chips').children];
+      const caption = () => $('cCaption').innerHTML = i === 0 ? 'An empty map. Press play.'
+        : i < ids.length ? `Read <span class="big">${ids[i - 1]}</span>, bump its counter. ${i} of ${ids.length} read.`
+        : `Done: ${counts.length} buckets from ${ids.length} IDs, in one pass.`;
+      const reset = () => {
+        clearInterval(timer); timer = null; i = 0; colOf.clear();
+        $('hist').innerHTML = ''; $('histIds').innerHTML = ''; chips.forEach(c => c.className = 'chip'); $('cPlay').textContent = '▶ Play'; caption();
+      };
+      const step = () => {
+        if (i >= ids.length) { clearInterval(timer); timer = null; $('cPlay').textContent = '▶ Play'; return; }
+        const id = ids[i], chip = chips[i];
+        chips.forEach(c => c.classList.remove('now')); chip.classList.add('now');
+        if (!colOf.has(id)) {
+          const col = document.createElement('div'); col.className = 'col';
+          col.innerHTML = '<span class="cnt"></span><div class="stack"></div>';
+          $('hist').appendChild(col); colOf.set(id, col);
+          const lab = document.createElement('span'); lab.textContent = id; $('histIds').appendChild(lab);
+        }
+        const col = colOf.get(id), stack = col.querySelector('.stack');
+        const add = () => {
+          const b = document.createElement('div'); b.className = 'blk'; b.style.height = Math.min(22, 150 / maxN - 2) + 'px'; stack.appendChild(b);
+          col.querySelector('.cnt').textContent = stack.children.length;
+          chip.classList.remove('now'); chip.classList.add('done');
+          if (i === ids.length) burst($('hist'));
+        };
+        i++; caption();
+        if (reduced) { add(); return; }
+        const from = chip.getBoundingClientRect(), to = col.getBoundingClientRect();
+        const f = document.createElement('span'); f.className = 'flyer'; f.textContent = id;
+        f.style.left = from.left + 'px'; f.style.top = from.top + 'px'; document.body.appendChild(f);
+        requestAnimationFrame(() => { f.style.left = to.left + to.width / 2 - from.width / 2 + 'px'; f.style.top = to.bottom - 40 - stack.offsetHeight + 'px'; f.style.opacity = '.2'; });
+        setTimeout(() => { f.remove(); add(); }, 450);
+      };
+      const delay = () => 1300 - 110 * +$('cSpeed').value;
+      const play = () => {
+        if (timer) { clearInterval(timer); timer = null; $('cPlay').textContent = '▶ Play'; return; }
+        if (i >= ids.length) reset();
+        $('cPlay').textContent = '⏸ Pause'; step(); timer = setInterval(step, delay());
+      };
+      $('cPlay').onclick = play;
+      $('cStep').onclick = () => { clearInterval(timer); timer = null; $('cPlay').textContent = '▶ Play'; step(); };
+      $('cReset').onclick = reset;
+      $('cSpeed').oninput = () => { if (timer) { clearInterval(timer); timer = setInterval(step, delay()); } };
+      reset();
+      onVisible($('hist'), play);
+    })();
 
-    const setMode = most => { mostCommon = most; $('most').classList.toggle('on', most); $('least').classList.toggle('on', !most); render(); };
-    $('most').onclick = () => setMode(true);
-    $('least').onclick = () => setMode(false);
-    $('ids').oninput = render;
-    $('ex').onclick = () => { $('ids').value = EXAMPLE; render(); };
-    $('random').onclick = () => { $('ids').value = randomList(); render(); };
-    $('ids').value = EXAMPLE;
-    render();
+    /* ---------- 2. ranking ---------- */
+    (() => {
+      const ids = parse(EXAMPLE), show = rankWidget($('rank'), $('eq'));
+      const set = most => { $('p1').classList.toggle('on', most); $('p2').classList.toggle('on', !most); show(ids, most, true); };
+      $('p1').onclick = () => set(true); $('p2').onclick = () => set(false);
+      onVisible($('rank'), () => set(true));
+    })();
+
+    /* ---------- 3. ties ---------- */
+    (() => {
+      const show = rankWidget($('tieRank'), $('tieEq')), base = parse(EXAMPLE);
+      $('tieOn').onclick = () => show([...base, 78, 78], true);
+      $('tieOff').onclick = () => show(base, true);
+      onVisible($('tieRank'), () => show(base, true));
+    })();
+
+    /* ---------- 4. try it ---------- */
+    (() => {
+      const show = rankWidget($('tryRank'), $('tryEq'));
+      let most = true;
+      const render = () => {
+        const ids = parse($('ids').value);
+        $('inputError').textContent = ids.some(Number.isNaN) ? 'Expected one number per line.' : show(ids, most, false);
+      };
+      const randomList = () => {
+        const n = 6 + Math.floor(Math.random() * 6), ids = Array.from({ length: n }, () => 100 + Math.floor(Math.random() * 900));
+        return ids.flatMap((id, i) => Array(1 + i + Math.floor(Math.random() * 2)).fill(id)).sort(() => Math.random() - .5).join('\n');
+      };
+      const setMode = m => { most = m; $('tp1').classList.toggle('on', m); $('tp2').classList.toggle('on', !m); render(); };
+      $('tp1').onclick = () => setMode(true); $('tp2').onclick = () => setMode(false);
+      $('ids').oninput = render;
+      $('ex').onclick = () => { $('ids').value = EXAMPLE; render(); };
+      $('random').onclick = () => { $('ids').value = randomList(); render(); };
+      $('ids').value = EXAMPLE; render();
+    })();
   }
 </script>
 </body>

@@ -2,63 +2,151 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Day 10 – Icy Expanse: explainer</title>
 <style>
-  :root { --bg:#0f0f23; --fg:#cccccc; --dim:#666; --ok:#00cc00; --bad:#ff4444; --accent:#ffff66; --mid:#c39bd3; --off:#5dade2; }
-  body { background:var(--bg); color:var(--fg); font-family: "Source Code Pro", Consolas, monospace; max-width: 900px; margin: 2rem auto; padding: 0 1rem; line-height:1.5; }
-  h1, h2, h3 { color: var(--ok); font-weight: normal; }
-  h1 { text-shadow: 0 0 5px var(--ok); }
+  :root { --bg:#0f0f23; --fg:#cccccc; --dim:#666; --ok:#00cc00; --bad:#ff5555; --accent:#ffff66; --gold:#ffd700; --panel:#10101a; --line:#222; }
+  * { box-sizing: border-box; }
+  body { background: var(--bg); color: var(--fg); font-family: "Source Code Pro", Consolas, monospace; max-width: 900px; margin: 0 auto; padding: 0 1rem 5rem; line-height: 1.55; overflow-x: hidden; }
+  #stars, #fx { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; }
+  #stars { z-index: -1; } #fx { z-index: 50; }
+  h1, h2, h3 { font-weight: normal; }
+  h2 { color: var(--ok); text-shadow: 0 0 6px rgba(0,204,0,.6); margin-top: 3rem; }
+  h2 .num { color: var(--gold); text-shadow: 0 0 8px var(--gold); margin-right: .4rem; }
+  h3 { color: var(--ok); font-size: 1rem; margin: 1rem 0 .4rem; }
   code { color: var(--accent); }
-  pre { background:#10101a; border:1px solid #222; padding:.5rem .8rem; overflow-x:auto; font-size:.85rem; }
-  pre code { color: var(--fg); }
-  .controls { display:flex; gap:1rem; align-items:center; flex-wrap:wrap; margin: 1rem 0; }
-  textarea, select { background:#10101a; color:var(--fg); border:1px solid #333; padding:.3rem .5rem; font: inherit; }
-  textarea { width: 100%; height: 9rem; box-sizing: border-box; }
-  input[type=range] { flex:1; min-width: 160px; accent-color: var(--ok); }
-  button { background:#10101a; color:var(--ok); border:1px solid #333; font: inherit; padding:.2rem .7rem; cursor:pointer; }
-  button:hover { border-color: var(--ok); }
-  button:disabled { color: var(--dim); cursor: default; border-color:#222; }
-  button.sel { border-color: var(--accent); color: var(--accent); }
-  ol li { margin-bottom: .4rem; }
-  details { border:1px solid #333; padding:.5rem 1rem; margin: 1rem 0; }
-  summary { cursor:pointer; color: var(--ok); }
-  details ul li { margin-bottom: .4rem; }
+  pre { background: var(--panel); border: 1px solid var(--line); padding: .7rem 1rem; overflow-x: auto; font-size: .82rem; border-radius: 6px; }
+  pre code { color: var(--fg); } pre .kw { color: #ff79c6; } pre .cm { color: #6272a4; }
+  .hero { text-align: center; padding: 4rem 0 1rem; }
+  .hero .pre { color: var(--dim); letter-spacing: .3em; font-size: .85rem; }
+  .hero h1 { color: var(--ok); text-shadow: 0 0 8px var(--ok); font-size: clamp(1.6rem, 4.5vw, 2.6rem); margin: .5rem 0 1rem; }
+  .hero .tag { max-width: 640px; margin: 0 auto; }
+  .reveal { opacity: 0; transform: translateY(24px); transition: opacity .7s ease, transform .7s ease; }
+  .reveal.visible { opacity: 1; transform: none; }
+  .panel { background: rgba(16,16,26,.85); border: 1px solid var(--line); border-radius: 10px; padding: 1rem 1.2rem; margin: 1rem 0; box-shadow: 0 0 30px rgba(0,0,0,.4); }
+  .controls { display: flex; gap: .6rem; align-items: center; flex-wrap: wrap; margin: .8rem 0; justify-content: center; }
+  button { background: var(--panel); color: var(--ok); border: 1px solid #333; font: inherit; padding: .3rem .9rem; cursor: pointer; border-radius: 5px; transition: all .2s; }
+  button:hover:not(:disabled) { border-color: var(--gold); color: var(--gold); box-shadow: 0 0 12px rgba(255,215,0,.3); }
+  button:disabled { color: var(--dim); cursor: default; border-color: #222; }
+  button.on, button.sel { border-color: var(--accent); color: var(--accent); }
+  input[type=text], textarea, select { background: var(--panel); color: var(--fg); border: 1px solid #333; border-radius: 6px; padding: .35rem .55rem; font: inherit; }
+  textarea { width: 100%; resize: vertical; }
+  input[type=range] { accent-color: var(--gold); }
+  .big { font-size: 1.15rem; color: var(--gold); text-shadow: 0 0 8px rgba(255,215,0,.6); }
+  .caption { text-align: center; min-height: 3em; }
   .error { color: var(--bad); }
-  .caption { min-height: 3em; }
-  .ok { color: var(--ok); } .bad { color: var(--bad); } .dim { color: var(--dim); } .hl { color: var(--accent); } .mid { color: var(--mid); }
-  .legend span { display:inline-block; width:.8rem; height:.8rem; vertical-align:middle; margin: 0 .3rem 0 .8rem; }
-  .board { display:flex; gap:1.2rem; flex-wrap:wrap; align-items:flex-start; }
-  #grid { background:#10101a; border:1px solid #222; max-width:100%; }
-  .side { flex:1; min-width: 220px; font-size:.9rem; }
-  .stats td { padding:.1rem .5rem .1rem 0; }
+  .dim { color: var(--dim); }
+  details { border: 1px solid #333; border-radius: 8px; padding: .5rem 1rem; margin: 1rem 0; background: rgba(16,16,26,.8); }
+  summary { cursor: pointer; color: var(--ok); }
+  ul li, ol li { margin-bottom: .45rem; }
+  .verdict { text-align: center; font-size: 1.1rem; }
+  .verdict.ok { color: var(--ok); } .verdict.bad { color: var(--bad); }
+  .note { text-align: center; font-size: .8rem; color: var(--dim); }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } .reveal { opacity: 1; transform: none; } }
+
+  :root { --mid:#c39bd3; --off:#5dade2; }
+  .ok { color: var(--ok); } .bad { color: var(--bad); } .hl { color: var(--accent); } .mid { color: var(--mid); }
+  textarea { height: 9rem; }
+  input[type=range] { flex: 1; min-width: 160px; }
+  .legend { text-align: center; font-size: .82rem; }
+  .legend span { display: inline-block; width: .8rem; height: .8rem; vertical-align: middle; margin: 0 .3rem 0 .9rem; }
+  .board { display: flex; gap: 1.2rem; flex-wrap: wrap; align-items: flex-start; justify-content: center; }
+  #grid { background: #0a0a16; border: 1px solid #262640; border-radius: 6px; max-width: 100%; height: auto; }
+  .side { flex: 1; min-width: 220px; font-size: .9rem; }
+  .stats td { padding: .1rem .5rem .1rem 0; font-variant-numeric: tabular-nums; }
   .stats td:first-child { color: var(--dim); }
-  .perf { width:100%; border-collapse: collapse; font-size:.9rem; }
-  .perf th { color: var(--dim); font-weight: normal; text-align:left; border-bottom:1px solid #333; padding:.3rem .4rem; }
-  .perf td { padding:.4rem; border-bottom:1px solid #1d1d2d; vertical-align:top; }
-  .perf td.num { text-align:right; white-space:nowrap; }
-  .matrix { border-collapse: collapse; font-size:.8rem; margin-top:.5rem; }
-  .matrix td, .matrix th { padding:.05rem .35rem; text-align:right; border:1px solid #1d1d2d; font-weight:normal; }
+  .perf { width: 100%; border-collapse: collapse; font-size: .88rem; }
+  .perf th { color: var(--dim); font-weight: normal; text-align: left; border-bottom: 1px solid #333; padding: .3rem .4rem; }
+  .perf td { padding: .4rem; border-bottom: 1px solid #1d1d2d; vertical-align: top; }
+  .perf td.num { text-align: right; white-space: nowrap; }
+  .matrix { border-collapse: collapse; font-size: .8rem; margin-top: .5rem; }
+  .matrix td, .matrix th { padding: .05rem .35rem; text-align: right; border: 1px solid #1d1d2d; font-weight: normal; }
   .matrix th { color: var(--dim); }
-  .matrix td.pick { color: var(--bg); background: var(--ok); }
-  #sequence { word-break: break-all; font-size:.9rem; }
+  .matrix td.pick { color: var(--bg); background: var(--ok); box-shadow: 0 0 6px rgba(0,204,0,.6); }
+  #sequence { word-break: break-all; font-size: .9rem; text-align: center; }
   #sequence .done { color: var(--ok); } #sequence .now { color: var(--bg); background: var(--accent); }
+  /* swap demo */
+  .corridor { position: relative; height: 5.2rem; margin: .6rem auto; }
+  .corridor .cell { position: absolute; top: 1.4rem; width: 2.6rem; height: 2.6rem; border: 1px solid #262640; background: #0a0a16; border-radius: 4px; }
+  .corridor .cell.shelter { border: 2px solid var(--ok); box-shadow: inset 0 0 10px rgba(0,204,0,.35); }
+  .corridor .cell small { position: absolute; bottom: -1.3rem; left: 0; right: 0; text-align: center; font-size: .65rem; color: var(--dim); }
+  .corridor .bot { position: absolute; top: 1.75rem; width: 1.9rem; height: 1.9rem; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: #111; font-weight: bold; transition: left .45s ease; }
+  .corridor .bot.a { background: var(--gold); box-shadow: 0 0 10px var(--gold); }
+  .corridor .bot.b { background: var(--off); box-shadow: 0 0 10px var(--off); }
+  .tally { display: flex; gap: 1.2rem; justify-content: center; font-variant-numeric: tabular-nums; }
+  .tally span b { color: var(--gold); font-weight: normal; }
+  /* growth bars */
+  .grow { display: grid; grid-template-columns: 12rem 1fr 8rem; gap: .4rem .8rem; align-items: center; font-size: .88rem; }
+  .grow .b { height: .9rem; border-radius: 4px; width: 0; transition: width 1.4s cubic-bezier(.2,.9,.3,1); }
+  .grow .b.bad { background: linear-gradient(90deg, #a33, var(--bad)); box-shadow: 0 0 8px rgba(255,85,85,.5); }
+  .grow .b.good { background: linear-gradient(90deg, var(--ok), var(--gold)); box-shadow: 0 0 8px rgba(255,215,0,.5); }
+  .grow .n { text-align: right; color: var(--gold); }
+  .ideas { display: grid; grid-template-columns: 1fr 1fr; gap: .8rem; }
+  @media (max-width: 700px) { .ideas { grid-template-columns: 1fr; } .grow { grid-template-columns: 8rem 1fr 6rem; } }
+  .idea { background: #0a0a16; border: 1px solid #262640; border-radius: 8px; padding: .6rem .8rem; font-size: .9rem; }
+  .idea b { color: var(--ok); font-weight: normal; }
 </style>
 </head>
 <body>
-<h1>--- Day 10: Icy Expanse ---</h1>
+<canvas id="stars"></canvas>
+<canvas id="fx"></canvas>
 
-<h2>The idea</h2>
-<ol>
-  <li><strong>Part 1 looks like multi-robot path finding, but it is really an assignment problem.</strong> Robots are interchangeable and so are shelters. If robot A's shortest path runs into robot B, A stops next to B, B continues along A's remaining path to A's shelter, and A steps into B's old cell and follows B's path. A saves one move and spends one extra, so the total doesn't change. The "no two robots in one cell" rule never costs extra moves.</li>
-  <li>So: BFS from every robot gives a <em>robot × shelter</em> distance matrix, and the answer is the cheapest way to give each robot its own shelter.</li>
-  <li><strong>Brute force</strong> over all permutations works on the example, but one input region has 12 robots: 12! ≈ 479M permutations. Instead, <strong>dynamic programming</strong> places robots one at a time and only remembers the cheapest cost for each <em>set of taken shelters</em>. How you got there doesn't matter to the robots that are still waiting. That's at most 2¹² = 4,096 sets.</li>
-  <li><strong>Part 2</strong> broadcasts every instruction to all robots, and robots blocked by a wall just stay put. A state is the list of all robot positions and a broadcast is one step, so the answer is a shortest path through that joint state space.</li>
-  <li>In every region of the input, each robot has its own walled-off compartment with exactly one shelter, so robots never meet. But plain BFS still drowns: 12 compartments of 17 cells is 17¹² ≈ 5.8·10¹⁴ joint states.</li>
-  <li><strong>A* with a pairwise heuristic</strong> fixes it. For each pair of robots, a backwards BFS from "both in their shelter" gives the <em>exact</em> number of broadcasts that pair needs from any pair of positions. The whole group can never do better than its hardest pair, so the maximum over all pairs is an admissible (and consistent) lower bound. It's tight enough that A* expands at most ~1,700 states per region.</li>
-</ol>
+<section class="hero">
+  <div class="pre">ADVENT OF CODE 2026 · DAY 10</div>
+  <h1>--- Day 10: Icy Expanse ---</h1>
+  <p class="tag">Robots on ice need to reach shelters. Part 1: move them one at a time, fewest moves in total. Part 2: every instruction goes to all robots at once. How few broadcasts get every robot inside?</p>
+</section>
 
-<details>
-  <summary>Learn more: what was fast enough</summary>
+<section class="reveal">
+  <h2><span class="num">1.</span>Part 1: robots never get in each other's way</h2>
+  <p>It looks like multi-robot path finding, but it's really an <strong>assignment problem</strong>. Robots are interchangeable and so are shelters. If robot A's shortest path runs into robot B, A stops next to B, B continues along A's remaining path to A's shelter, and A steps into B's old cell and follows B's path. A saves one move and spends one extra, so the total doesn't change:</p>
+  <div class="panel">
+    <div class="corridor" id="corridor"></div>
+    <div class="tally"><span>A moves: <b id="tA">0</b></span><span>B moves: <b id="tB">0</b></span><span>total: <b id="tT">0</b></span></div>
+    <div class="controls"><button id="swapPlay">▶ replay</button></div>
+    <p class="caption" id="swapCaption"></p>
+  </div>
+  <p>So: a BFS from every robot gives a <em>robot × shelter</em> distance matrix, and the answer is the cheapest way to give each robot its own shelter.</p>
+</section>
+
+<section class="reveal">
+  <h2><span class="num">2.</span>Two ideas that tame the numbers</h2>
+  <div class="ideas">
+    <div class="idea"><b>Part 1: DP over taken shelters.</b> Place robots one at a time and only remember the cheapest cost for each <em>set of taken shelters</em>. How you got there doesn't matter to the robots that are still waiting.</div>
+    <div class="idea"><b>Part 2: A* with a pairwise heuristic.</b> A state is all robot positions; a broadcast is one step. For each pair of robots, a backwards BFS gives the <em>exact</em> broadcasts that pair needs. The group can't beat its hardest pair, so the max over pairs is an admissible lower bound.</div>
+  </div>
+  <div class="panel">
+    <div class="grow" id="grow"></div>
+  </div>
+</section>
+
+<section class="reveal">
+  <h2><span class="num">3.</span>Try it</h2>
+  <div class="panel">
+    <div class="controls"><button id="loadExample">load the example</button><span class="dim">Or paste your own regions, separated by blank lines. Everything runs in your browser.</span></div>
+    <textarea id="input" spellcheck="false"></textarea>
+    <div class="controls"><button id="apply">apply</button><span id="answers"></span></div>
+    <div id="inputError" class="error"></div>
+    <div class="controls">Region: <span id="regions"></span></div>
+    <div class="controls"><button id="mode1" class="sel">Part 1: one robot at a time</button><button id="mode2">Part 2: broadcast</button></div>
+    <div class="controls">
+      <button id="prev">◀</button><button id="play">▶ play</button><button id="next">▶|</button>
+      <span id="stepNo" class="dim"></span><input id="slider" type="range" min="0" value="0">
+      <select id="speed"><option value="400">slow</option><option value="150" selected>normal</option><option value="40">fast</option></select>
+    </div>
+    <div class="legend">
+      <span style="background:#2a2a3a"></span>crystal<span style="border:2px solid var(--ok);box-sizing:border-box"></span>shelter
+      <span style="background:var(--accent);border-radius:50%"></span>robot (one colour each)<span style="background:var(--accent);opacity:.25"></span>trail
+    </div>
+    <div class="board"><svg id="grid"></svg><div class="side"><table class="stats" id="stats"></table><div id="extra"></div></div></div>
+    <p id="caption" class="caption"></p>
+    <p id="sequence"></p>
+  </div>
+</section>
+
+<section class="reveal">
+  <h2><span class="num">4.</span>What was fast enough</h2>
+  <div class="panel">
   <table class="perf">
     <tr><th>Attempt</th><th>Result</th><th>Why</th></tr>
     <tr><td>Part 1: brute force over all permutations of shelters</td><td class="num bad">&gt; 230 s</td>
@@ -74,6 +162,8 @@
     <tr><td>Part 2: pair tables as flat <code>int[]</code></td><td class="num ok">0.8 s</td>
       <td>A pair state is the int <code>a * cellsB + b</code>. Moves, reverse edges (grouped by target), distances and the BFS queue are all arrays, so every lookup is one array read. Positions map to cell numbers through a small <code>Map</code> per compartment. The solve takes ~0.8 s, and the whole run is ~14 s, almost all of it fsi startup.</td></tr>
   </table>
+
+  </div>
   <ul>
     <li><strong>Why a set and not a bitmask?</strong> The classic version of this DP keys on an integer bitmask. The F# version keys on a <code>Set&lt;Pos&gt;</code> instead: F# sets are comparable, so they work as map keys, and the code reads like the idea. This page's JS uses a bitmask, which is the same thing.</li>
     <li><strong>Why pairs and not singles?</strong> A single robot's own shortest path is also a lower bound, but it ignores the main difficulty: one broadcast has to suit everybody. Two robots in different mazes already fight over every instruction, and the pair table captures that exactly.</li>
@@ -81,9 +171,8 @@
     <li><strong>Consistency</strong>: each pair table changes by at most 1 per broadcast, and so does their maximum. So A* can stop the first time it pops a goal state, without reopening states.</li>
     <li><strong>Assumption</strong>: the pair tables assume each robot has its own compartment with exactly one shelter. That holds for the example and my input. This page checks it and refuses part 2 otherwise.</li>
   </ul>
-</details>
 
-<details>
+  <details>
   <summary>The F# code</summary>
 <pre><code>// part 1: cheapest cost found so far for each set of taken shelters
 type Cheapest = Map&lt;Set&lt;Pos&gt;, int&gt;
@@ -155,50 +244,52 @@ let fewestBroadcasts (region: Region) =
         (fun state -&gt; directions |&gt; Seq.map (broadcast region.Open state))</code></pre>
 </details>
 
-<h2>Try it</h2>
-<div class="controls">
-  <button id="loadExample">load the example</button>
-  <span class="dim">Or paste your own regions, separated by blank lines. Everything runs in your browser.</span>
-</div>
-<textarea id="input" spellcheck="false"></textarea>
-<div class="controls">
-  <button id="apply">apply</button>
-  <span id="answers"></span>
-</div>
-<div id="inputError" class="error"></div>
-
-<div class="controls">
-  Region: <span id="regions"></span>
-</div>
-<div class="controls">
-  <button id="mode1" class="sel">Part 1: one robot at a time</button>
-  <button id="mode2">Part 2: broadcast</button>
-</div>
-<div class="controls">
-  <button id="prev">◀</button>
-  <button id="play">▶ play</button>
-  <button id="next">▶|</button>
-  <span id="stepNo" class="dim"></span>
-  <input id="slider" type="range" min="0" value="0">
-  <select id="speed"><option value="400">slow</option><option value="150" selected>normal</option><option value="40">fast</option></select>
-</div>
-<div class="legend">
-  <span style="background:#2a2a3a"></span>crystal
-  <span style="border:2px solid var(--ok);box-sizing:border-box"></span>shelter
-  <span style="background:var(--accent);border-radius:50%"></span>robot (one colour each)
-  <span style="background:var(--accent);opacity:.25"></span>trail
-</div>
-<div class="board">
-  <svg id="grid"></svg>
-  <div class="side">
-    <table class="stats" id="stats"></table>
-    <div id="extra"></div>
-  </div>
-</div>
-<p id="caption" class="caption"></p>
-<p id="sequence"></p>
+</section>
 
 <script>
+  /* ---------- shared page effects: starfield, small burst, scroll reveal, autoplay ---------- */
+  const FX = (() => {
+    if (typeof document === 'undefined') return null;
+    const $ = id => document.getElementById(id);
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    (() => {
+      const cv = $('stars'), ctx = cv.getContext('2d'); let stars = [];
+      const resize = () => { cv.width = innerWidth; cv.height = innerHeight;
+        stars = Array.from({ length: Math.round(innerWidth * innerHeight / 7000) }, () => ({ x: Math.random() * cv.width, y: Math.random() * cv.height, r: Math.random() * 1.2 + .2, p: Math.random() * 6.28, s: Math.random() * .0015 + .0004 })); };
+      resize(); addEventListener('resize', resize);
+      const frame = t => { ctx.clearRect(0, 0, cv.width, cv.height); ctx.fillStyle = '#fff';
+        for (const s of stars) { ctx.globalAlpha = .2 + .6 * Math.abs(Math.sin(s.p + t * s.s)); ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, 6.28); ctx.fill(); }
+        if (!reduced) requestAnimationFrame(frame); };
+      requestAnimationFrame(frame);
+    })();
+    const burst = (() => {
+      const cv = $('fx'), ctx = cv.getContext('2d'), ps = []; let running = false;
+      const resize = () => { cv.width = innerWidth; cv.height = innerHeight; }; resize(); addEventListener('resize', resize);
+      const loop = () => { ctx.clearRect(0, 0, cv.width, cv.height);
+        for (let i = ps.length - 1; i >= 0; i--) { const p = ps[i]; p.x += p.vx; p.y += p.vy; p.vy += .05; p.life--;
+          if (p.life <= 0) { ps.splice(i, 1); continue; } ctx.globalAlpha = p.life / 60; ctx.fillStyle = p.c; ctx.fillRect(p.x, p.y, 2.5, 2.5); }
+        if (ps.length) requestAnimationFrame(loop); else { running = false; ctx.clearRect(0, 0, cv.width, cv.height); } };
+      return el => { if (reduced || !el) return; const b = el.getBoundingClientRect(), x = b.left + b.width / 2, y = b.top + b.height / 2;
+        for (let i = 0; i < 30; i++) { const a = Math.random() * 6.28, v = 1 + Math.random() * 2.5; ps.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 40 + Math.random() * 20, c: ['#ffd700', '#00cc00', '#ffff66'][i % 3] }); }
+        if (!running) { running = true; requestAnimationFrame(loop); } };
+    })();
+    const onVisible = (el, fn) => new IntersectionObserver((es, o) => es.forEach(e => { if (e.isIntersecting) { fn(); o.disconnect(); } }), { threshold: .25 }).observe(el);
+    document.querySelectorAll('.reveal').forEach(el => onVisible(el, () => el.classList.add('visible')));
+    const wait = ms => new Promise(r => setTimeout(r, reduced ? 0 : ms));
+    /* stepper: wires a play button to a step function that returns false when it reached the end */
+    const player = (btn, step, ms, onDone) => {
+      let timer = null;
+      const stop = () => { clearInterval(timer); timer = null; btn.textContent = '▶ play'; };
+      btn.onclick = () => {
+        if (timer) return stop();
+        btn.textContent = '⏸ pause';
+        timer = setInterval(() => { if (!step()) { stop(); onDone?.(); } }, ms);
+      };
+      return { stop, start: () => { if (!timer) btn.onclick(); } };
+    };
+    return { burst, onVisible, wait, reduced, player };
+  })();
+
   // ---------- model: mirrors part1.fsx / part2.fsx ----------
   const INF = 1e9;
   // same order as the F# `directions`: right, left, down, up
@@ -506,7 +597,7 @@ let fewestBroadcasts (region: Region) =
       if (state.at === state.frames.length - 1) state.at = 0;
       $('play').textContent = '⏸ pause';
       state.timer = setInterval(() => {
-        if (state.at >= state.frames.length - 1) return stop();
+        if (state.at >= state.frames.length - 1) { stop(); FX.burst($('grid')); return; }
         state.at++; drawFrame();
       }, +$('speed').value);
     }
@@ -521,9 +612,56 @@ let fewestBroadcasts (region: Region) =
     $('apply').onclick = () => load($('input').value);
     $('loadExample').onclick = () => load(EXAMPLE);
     load(EXAMPLE);
+    /* ---------- swap demo ---------- */
+    (() => {
+      const box = $('corridor'), W = 2.9, n = 8, S1 = 7, S2 = 5;
+      box.style.width = n * W + 'rem';
+      box.innerHTML = Array.from({ length: n }, (_, i) => `<div class="cell ${i === S1 || i === S2 ? 'shelter' : ''}" style="left:${i * W}rem"><small>${i === S1 ? 'A\'s shelter' : i === S2 ? 'B\'s shelter' : ''}</small></div>`).join('') +
+        '<div class="bot a" id="botA">A</div><div class="bot b" id="botB">B</div>';
+      const place = (id, x) => $(id).style.left = x * W + .35 + 'rem';
+      // A: 0 â†’ 7 (7 moves), B: 3 â†’ 5 (2 moves); A bumps into B at 2.
+      const script = [
+        ['A', 1, 'A heads for its shelter at the far end.'], ['A', 2, 'A runs into B. Instead of waitingâ€¦'],
+        ['B', 4, 'â€¦B takes over A\'s remaining path to A\'s shelter,'], ['B', 5, ''], ['B', 6, ''], ['B', 7, ''],
+        ['A', 3, 'A steps into B\'s old cell,'], ['A', 4, 'and follows B\'s path to B\'s shelter.'], ['A', 5, ''],
+      ];
+      let token = 0;
+      const run = async () => {
+        const t = ++token; let a = 0, b = 0;
+        place('botA', 0); place('botB', 3); $('tA').textContent = $('tB').textContent = $('tT').textContent = 0;
+        $('swapCaption').innerHTML = 'Plain shortest paths: A needs 7 moves, B needs 2. Total <span class="big">9</span>.';
+        await FX.wait(1600);
+        for (const [who, x, text] of script) {
+          if (t !== token) return;
+          if (who === 'A') { place('botA', x); a++; } else { place('botB', x); b++; }
+          $('tA').textContent = a; $('tB').textContent = b; $('tT').textContent = a + b;
+          if (text) $('swapCaption').textContent = text;
+          await FX.wait(700);
+        }
+        $('swapCaption').innerHTML = `Swapped shelters, same total: <span class="big">${a + b}</span>. Blocking never costs extra moves.`;
+        FX.burst($('tT'));
+      };
+      place('botA', 0); place('botB', 3);
+      $('swapPlay').onclick = run;
+      FX.onVisible(box, run);
+    })();
+
+    /* ---------- growth bars ---------- */
+    (() => {
+      const rows = [
+        ['12 robots: permutations', 479001600, 'bad'], ['12 robots: shelter sets', 4096, 'good'],
+        ['part 2: joint states', 5.8e14, 'bad'], ['part 2: A* expansions', 1700, 'good'],
+      ];
+      const max = Math.log10(5.8e14);
+      $('grow').innerHTML = rows.map(([l, v, c]) => `<span>${l}</span><div><div class="b ${c}" data-w="${100 * Math.log10(v) / max}"></div></div><span class="n">${v >= 1e9 ? v.toExponential(1).replace('e+', 'Â·10^') : v.toLocaleString('en')}</span>`).join('');
+      FX.onVisible($('grow'), () => $('grow').querySelectorAll('.b').forEach((b, i) => setTimeout(() => b.style.width = b.dataset.w + '%', i * 250)));
+    })();
+    FX.onVisible($('grid'), () => { if (!state.timer) play(); });
+
   }
 
   if (typeof module !== 'undefined') module.exports = { parse, part1, part2, EXAMPLE };
+
 </script>
 </body>
 </html>

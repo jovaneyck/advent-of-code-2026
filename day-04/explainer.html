@@ -2,134 +2,309 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Day 4 – Perilous Pier: explainer</title>
 <style>
-  :root { --bg:#0f0f23; --fg:#cccccc; --dim:#666; --ok:#00cc00; --bad:#ff4444; --accent:#ffff66; }
-  body { background:var(--bg); color:var(--fg); font-family: "Source Code Pro", Consolas, monospace; max-width: 860px; margin: 2rem auto; padding: 0 1rem; line-height:1.5; }
-  h1, h2 { color: var(--ok); font-weight: normal; }
-  h1 { text-shadow: 0 0 5px var(--ok); }
+  :root { --bg:#0f0f23; --fg:#cccccc; --dim:#666; --ok:#00cc00; --bad:#ff5555; --accent:#ffff66; --gold:#ffd700; --panel:#10101a; --line:#222; }
+  * { box-sizing: border-box; }
+  body { background: var(--bg); color: var(--fg); font-family: "Source Code Pro", Consolas, monospace; max-width: 900px; margin: 0 auto; padding: 0 1rem 5rem; line-height: 1.55; overflow-x: hidden; }
+  #stars, #fx { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; }
+  #stars { z-index: -1; } #fx { z-index: 50; }
+  h1, h2, h3 { font-weight: normal; }
+  h2 { color: var(--ok); text-shadow: 0 0 6px rgba(0,204,0,.6); margin-top: 3rem; }
+  h2 .num { color: var(--gold); text-shadow: 0 0 8px var(--gold); margin-right: .4rem; }
   code { color: var(--accent); }
-  .controls { display:flex; gap:1rem; align-items:center; flex-wrap:wrap; margin: 1rem 0; }
-  input[type=text] { background:#10101a; color:var(--fg); border:1px solid #333; padding:.3rem .5rem; font: inherit; width: 18rem; }
-  button { background:#10101a; color:var(--ok); border:1px solid #333; font: inherit; padding:.2rem .7rem; cursor:pointer; }
-  button:hover { border-color: var(--ok); }
-  .grid { display:inline-grid; gap:4px; margin: .5rem 0 1rem; }
-  .cell { width:2.2rem; height:2.2rem; display:flex; align-items:center; justify-content:center; border-radius:4px; font-weight:bold; color:#111; position:relative; }
-  .cell small { position:absolute; top:1px; left:3px; font-size:.55rem; color:#0008; font-weight:normal; }
-  .q { background:#2a2a3a; color:#777; }
-  .q small { color:#555; }
+  pre { background: var(--panel); border: 1px solid var(--line); padding: .7rem 1rem; overflow-x: auto; font-size: .82rem; border-radius: 6px; }
+  pre code { color: var(--fg); } pre .kw { color: #ff79c6; } pre .cm { color: #6272a4; }
+  .hero { text-align: center; padding: 4rem 0 1rem; }
+  .hero .pre { color: var(--dim); letter-spacing: .3em; font-size: .85rem; }
+  .hero h1 { color: var(--ok); text-shadow: 0 0 8px var(--ok); font-size: clamp(1.6rem, 4.5vw, 2.6rem); margin: .5rem 0 1rem; }
+  .hero .tag { max-width: 640px; margin: 0 auto; }
+  .reveal { opacity: 0; transform: translateY(24px); transition: opacity .7s ease, transform .7s ease; }
+  .reveal.visible { opacity: 1; transform: none; }
+  .card { background: rgba(16,16,26,.85); border: 1px solid var(--line); border-radius: 10px; padding: 1rem 1.2rem; margin: 1rem 0; box-shadow: 0 0 30px rgba(0,0,0,.4); }
+  .controls { display: flex; gap: .6rem; align-items: center; flex-wrap: wrap; margin: .8rem 0; justify-content: center; }
+  button { background: var(--panel); color: var(--ok); border: 1px solid #333; font: inherit; padding: .3rem .9rem; cursor: pointer; border-radius: 5px; transition: all .2s; }
+  button:hover:not(:disabled) { border-color: var(--gold); color: var(--gold); box-shadow: 0 0 12px rgba(255,215,0,.3); }
+  button.on { border-color: var(--accent); color: var(--accent); }
+  input[type=text] { background: var(--panel); color: var(--fg); border: 1px solid #333; border-radius: 6px; padding: .4rem .6rem; font: inherit; width: 22rem; max-width: 100%; }
+  input[type=range] { accent-color: var(--gold); width: 220px; }
+  .big { font-size: 1.15rem; color: var(--gold); text-shadow: 0 0 8px rgba(255,215,0,.6); }
+  .caption { text-align: center; min-height: 1.6em; }
+  .dim { color: var(--dim); } .okc { color: var(--ok); } .badc { color: var(--bad); }
+  details { border: 1px solid #333; border-radius: 8px; padding: .5rem 1rem; margin: 1rem 0; background: rgba(16,16,26,.8); }
+  summary { cursor: pointer; color: var(--ok); }
+  ul li, ol li { margin-bottom: .45rem; }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } .reveal { opacity: 1; transform: none; } }
+
   .r { background:#e74c3c; } .o { background:#e67e22; } .y { background:#f1c40f; }
   .g { background:#2ecc71; } .b { background:#3498db; } .v { background:#9b59b6; }
-  .colhead { text-align:center; font-size:.8rem; padding-top:.2rem; }
-  .colhead.okc { color: var(--ok); } .colhead.badc { color: var(--bad); }
-  .badcol { outline: 2px solid var(--bad); outline-offset: 1px; }
-  .verdict { font-size: 1.1rem; }
+  .q { background:#2a2a3a; color:#777 !important; }
+
+  /* wrapped barcode */
+  .wrap { position: relative; margin: .8rem auto; transition: width .6s, height .6s; }
+  .wrap .cell { position: absolute; width: 2.2rem; height: 2.2rem; display: flex; align-items: center; justify-content: center; border-radius: 5px; font-weight: bold; color: #111;
+    transition: left .6s cubic-bezier(.3,1.2,.4,1), top .6s cubic-bezier(.3,1.2,.4,1), outline-color .3s, box-shadow .3s; outline: 2px solid transparent; outline-offset: 1px; }
+  .wrap .cell small { position: absolute; top: 1px; left: 3px; font-size: .55rem; color: #0008; font-weight: normal; }
+  .wrap .cell.q small { color: #555; }
+  .wrap .cell.bad { outline-color: var(--bad); box-shadow: 0 0 10px rgba(255,85,85,.6); }
+  .wrap .foot { position: absolute; width: 2.2rem; text-align: center; font-size: .85rem; transition: left .6s, top .6s, color .3s; }
+  .wrap .foot.ok { color: var(--ok); } .wrap .foot.bad { color: var(--bad); }
+  .verdict { text-align: center; font-size: 1.1rem; min-height: 1.7em; }
   .verdict.ok { color: var(--ok); } .verdict.bad { color: var(--bad); }
-  ol li { margin-bottom: .4rem; }
-  .examples button { margin-right:.3rem; }
-  details { border:1px solid #333; padding:.5rem 1rem; margin: 1rem 0; }
-  summary { cursor:pointer; color: var(--ok); }
-  details ul li { margin-bottom: .4rem; }
+  .verdict .ans { color: var(--gold); text-shadow: 0 0 10px rgba(255,215,0,.6); }
+
+  /* search table */
+  table.search { margin: .5rem auto; border-collapse: collapse; font-size: .9rem; }
+  table.search td, table.search th { padding: .25rem .6rem; text-align: center; border-bottom: 1px solid #1d1d2d; }
+  table.search th { color: var(--dim); font-weight: normal; }
+  table.search td.code { text-align: left; }
+  table.search tr.now td { background: rgba(255,215,0,.06); }
+  table.search td.p { min-width: 9rem; text-align: left; }
+  table.search .try { display: inline-block; width: 1.4rem; text-align: center; border-radius: 3px; margin-right: 2px; font-size: .75rem; }
+  table.search .try.no { color: var(--bad); background: rgba(255,85,85,.1); }
+  table.search .try.yes { color: #111; background: var(--gold); box-shadow: 0 0 8px rgba(255,215,0,.6); }
+  .sum { text-align: center; font-size: 1.1rem; }
+
+  /* weak vs strong */
+  .pairs { display: flex; justify-content: center; gap: 0; margin: 1.6rem 0 2.4rem; position: relative; }
+  .pairs .cell { width: 2.6rem; height: 2.6rem; display: flex; align-items: center; justify-content: center; border-radius: 5px; font-weight: bold; color: #111; margin: 0 1.2rem; position: relative; }
+  .pairs .link { position: absolute; top: -1.1rem; font-size: .85rem; transition: opacity .4s; }
+  .pairs .arc { position: absolute; top: 2.9rem; height: 1.4rem; border: 2px solid var(--bad); border-top: none; border-radius: 0 0 50% 50% / 0 0 100% 100%; transition: opacity .4s; }
 </style>
 </head>
 <body>
-<h1>--- Day 4: Perilous Pier ---</h1>
+<canvas id="stars"></canvas>
+<canvas id="fx"></canvas>
 
-<h2>The idea</h2>
-<ol>
-  <li>If the instructions have length <code>p</code>, instruction <code>k</code> prints every position <code>i</code> with <code>i mod p = k</code>.</li>
-  <li>Wrap the barcode into rows of width <code>p</code>. Each <em>column</em> is printed by one instruction.</li>
-  <li>A column is fine if it has at most one distinct known color. <code>?</code> matches anything.</li>
-  <li><code>p</code> is valid if every column is fine. <code>p = length</code> always works.</li>
-  <li>Validity isn't monotonic, so count up from <code>p = 1</code>. The first valid <code>p</code> is the answer.</li>
-</ol>
+<section class="hero">
+  <div class="pre">ADVENT OF CODE 2026 · DAY 4</div>
+  <h1>--- Day 4: Perilous Pier ---</h1>
+  <p class="tag">A printer repeats a short list of colour instructions forever. Given a barcode with some smudged cells (<code>?</code>), what is the shortest instruction list that could have printed it?</p>
+</section>
 
-<details>
-  <summary>Learn more: the math behind it</summary>
-  <p>This is the <strong>minimal period</strong> problem from <em>combinatorics on words</em> (stringology).</p>
-  <ul>
-    <li><strong>Period of a string</strong>: <code>p</code> is a period of <code>s</code> if <code>s[i] = s[i+p]</code> for all valid <code>i</code>, so <code>s</code> is a prefix of the instructions repeated forever. Without wildcards, the KMP prefix function gives the minimal period in O(n): <code>p = n − π[n−1]</code>.</li>
-    <li><strong>Partial words</strong> (Berstel &amp; Boasson, 1999; Blanchet-Sadri, <em>Algorithmic Combinatorics on Partial Words</em>): strings with "holes", our <code>?</code>. There are two kinds of period:
-      <ul>
-        <li><em>Weak period</em>: only <code>s[i]</code> and <code>s[i+p]</code> must be compatible.</li>
-        <li><em>Strong period</em>: <em>all</em> positions congruent mod <code>p</code> must be compatible. This is what the puzzle asks for.</li>
-      </ul>
-      The difference matters because compatibility isn't transitive: in <code>r?b</code>, <code>r~?</code> and <code>?~b</code>, yet <code>r≁b</code>. That's also why KMP doesn't carry over directly.
-    </li>
-    <li><strong>Fine &amp; Wilf theorem</strong>: if a word of length ≥ <code>p + q − gcd(p,q)</code> has periods <code>p</code> and <code>q</code>, then it also has period <code>gcd(p,q)</code>. Partial words have generalized versions of it. This is how the periods of one word relate to each other. (A multiple of a valid period is trivially valid too, but validity is not monotonic in <code>p</code>.)</li>
-    <li><strong>Wildcard matching with FFT</strong> (Fischer &amp; Paterson, 1974; Clifford &amp; Clifford, 2007): sub-quadratic ways to test every <code>p</code> at once. Not needed for this puzzle, where brute force over <code>p</code> is fast enough.</li>
-  </ul>
-</details>
+<section class="reveal">
+  <h2><span class="num">1.</span>Wrap the barcode</h2>
+  <p>With <code>p</code> instructions, instruction <code>k</code> prints every position <code>i</code> where <code>i mod p = k</code>. So wrap the barcode into rows of width <code>p</code>: each <em>column</em> is printed by a single instruction. A column is fine if it holds at most one distinct known colour, because <code>?</code> matches anything. Drag <code>p</code>:</p>
+  <div class="card">
+    <div class="controls"><span>p =</span><input type="range" id="wP" min="1" max="8" value="1"><span class="big" id="wPv">1</span></div>
+    <div class="wrap" id="wrap1"></div>
+    <div class="verdict" id="wVerdict"></div>
+  </div>
+</section>
 
-<h2>Try it</h2>
-<div class="controls examples">
-  Examples:
-  <button data-ex="rgbrgbrgbr">rgbrgbrgbr</button>
-  <button data-ex="?rv">?rv</button>
-  <button data-ex="o??v???y">o??v???y</button>
-  <button data-ex="??bg?v??">??bg?v??</button>
-  <button data-ex="??b?????">??b?????</button>
-  <button data-ex="???">???</button>
-</div>
-<div class="controls">
-  <label>Barcode <input id="barcode" type="text" value="o??v???y" spellcheck="false"></label>
-</div>
-<div class="controls">
-  <button id="dec">−</button>
-  <span>p = <strong id="pval"></strong></span>
-  <button id="inc">+</button>
-</div>
+<section class="reveal">
+  <h2><span class="num">2.</span>Search from <code>p = 1</code> upwards</h2>
+  <p>Validity is <em>not</em> monotonic: <code>p = 4</code> can fail while <code>p = 3</code> works. So there's no binary search. Just count up from 1; the first valid <code>p</code> is the answer, and <code>p = length</code> always works, so the search ends. Here it is for every example in the puzzle:</p>
+  <div class="card">
+    <table class="search" id="search"><tr><th>barcode</th><th>tries</th><th>p</th></tr></table>
+    <div class="controls"><button id="sRun">▶ run the search</button></div>
+    <div class="sum" id="sum"></div>
+  </div>
+</section>
 
-<div id="grid" class="grid"></div>
-<div id="verdict" class="verdict"></div>
+<section class="reveal">
+  <h2><span class="num">3.</span>Why not just compare neighbours?</h2>
+  <p>For normal strings, <code>p</code> is a period if <code>s[i] = s[i+p]</code> for every <code>i</code>; checking neighbours is enough because equality is transitive. With wildcards it isn't: <code>r ~ ?</code> and <code>? ~ b</code>, yet <code>r ≁ b</code>. Comparing neighbours accepts <code>r?b</code> with <code>p = 1</code>. The whole column has to agree.</p>
+  <div class="card">
+    <div class="pairs" id="pairs"></div>
+    <div class="controls"><button id="weak" class="on">neighbours only ("weak period")</button><button id="strong">whole column ("strong period")</button></div>
+    <div class="caption" id="pCaption"></div>
+  </div>
+</section>
+
+<section class="reveal">
+  <h2><span class="num">4.</span>Try it</h2>
+  <div class="card">
+    <div class="controls">
+      <button data-ex="rgbrgbrgbr">rgbrgbrgbr</button><button data-ex="?rv">?rv</button><button data-ex="o??v???y">o??v???y</button>
+      <button data-ex="??bg?v??">??bg?v??</button><button data-ex="??b?????">??b?????</button><button data-ex="???">???</button>
+    </div>
+    <div class="controls"><input id="barcode" type="text" value="??bg?v??" spellcheck="false"></div>
+    <div class="controls"><button id="dec">−</button><span>p = <strong id="pval" class="big"></strong></span><button id="inc">+</button><button id="find">🔍 find the smallest p</button></div>
+    <div class="wrap" id="wrap2"></div>
+    <div class="verdict" id="tVerdict"></div>
+  </div>
+</section>
+
+<section class="reveal">
+  <h2><span class="num">5.</span>Under the hood</h2>
+  <details>
+    <summary>The math behind it</summary>
+    <p>This is the <strong>minimal period</strong> problem from <em>combinatorics on words</em> (stringology).</p>
+    <ul>
+      <li><strong>Period of a string</strong>: <code>p</code> is a period of <code>s</code> if <code>s[i] = s[i+p]</code> for all valid <code>i</code>. Without wildcards, the KMP prefix function gives the minimal period in O(n): <code>p = n − π[n−1]</code>.</li>
+      <li><strong>Partial words</strong> (Berstel &amp; Boasson, 1999; Blanchet-Sadri, <em>Algorithmic Combinatorics on Partial Words</em>): strings with "holes", our <code>?</code>. A <em>weak period</em> only needs <code>s[i]</code> and <code>s[i+p]</code> to be compatible. A <em>strong period</em> needs all positions congruent mod <code>p</code> to be compatible, which is what the puzzle asks for. Because compatibility isn't transitive, KMP doesn't carry over directly.</li>
+      <li><strong>Fine &amp; Wilf theorem</strong>: if a word of length ≥ <code>p + q − gcd(p,q)</code> has periods <code>p</code> and <code>q</code>, it also has period <code>gcd(p,q)</code>. Partial words have generalized versions of it. A multiple of a valid period is trivially valid too, but validity is not monotonic in <code>p</code>.</li>
+      <li><strong>Wildcard matching with FFT</strong> (Fischer &amp; Paterson, 1974; Clifford &amp; Clifford, 2007): sub-quadratic ways to test every <code>p</code> at once. Not needed here; brute force over <code>p</code> is fast enough.</li>
+    </ul>
+  </details>
+  <details>
+    <summary>The F# code</summary>
+<pre><code><span class="kw">let</span> solveSingle (barcode : char list) =
+    seq {
+        <span class="kw">for</span> p <span class="kw">in</span> 1 .. barcode.Length <span class="kw">do</span>
+        <span class="kw">let</span> chunks =
+            barcode
+            |&gt; List.chunkBySize p
+            |&gt; List.map (<span class="kw">fun</span> c -&gt; c @ List.replicate (p - c.Length) '?') <span class="cm">// pad the last bit with wildcard</span>
+        <span class="kw">let</span> columns = chunks |&gt; List.transpose
+        <span class="kw">let</span> isConsistent column = column |&gt; List.filter ((&lt;&gt;) '?') |&gt; List.distinct |&gt; List.length &lt;= 1
+        <span class="kw">if</span> columns |&gt; List.forall isConsistent <span class="kw">then yield</span> p
+    } |&gt; Seq.head
+
+<span class="kw">let</span> solve barcodes = barcodes |&gt; List.map (List.ofSeq &gt;&gt; solveSingle) |&gt; List.sum
+
+<span class="cm">// part 2: the same solveSingle, on all input lines concatenated into one barcode</span></code></pre>
+  </details>
+</section>
 
 <script>
-  const $ = id => document.getElementById(id);
-  let p = 1;
+  // ---------- puzzle logic (mirrors part1.fsx / part2.fsx) ----------
+  const columns = (s, p) => Array.from({ length: p }, (_, k) => [...s].filter((ch, i) => i % p === k && ch !== '?'));
+  const isConsistent = col => new Set(col).size <= 1;
+  const valid = (s, p) => columns(s, p).every(isConsistent);
+  const solveSingle = s => { for (let p = 1; p <= s.length; p++) if (valid(s, p)) return p; return 1; };
+  const EXAMPLES = ['rgbrgbrgbr', '?rv', 'o??v???y', '??bg?v??', '??b?????', '???'];
 
-  const barcode = () => $('barcode').value.trim().replace(/[^roygbv?]/g, '');
+  if (typeof module !== 'undefined') module.exports = { valid, solveSingle, EXAMPLES };
 
-  function render() {
-    const s = barcode();
-    p = Math.max(1, Math.min(p, Math.max(1, s.length)));
-    $('pval').textContent = p;
+  // ---------- page ----------
+  if (typeof document !== 'undefined') {
+    const $ = id => document.getElementById(id);
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-    const cols = Array.from({ length: p }, (_, k) =>
-      [...s].filter((_, i) => i % p === k && s[i] !== '?'));
-    const bad = cols.map(c => new Set(c).size > 1);
+    (() => {
+      const cv = $('stars'), ctx = cv.getContext('2d'); let stars = [];
+      const resize = () => { cv.width = innerWidth; cv.height = innerHeight;
+        stars = Array.from({ length: Math.round(innerWidth * innerHeight / 7000) }, () => ({ x: Math.random() * cv.width, y: Math.random() * cv.height, r: Math.random() * 1.2 + .2, p: Math.random() * 6.28, s: Math.random() * .0015 + .0004 })); };
+      resize(); addEventListener('resize', resize);
+      const frame = t => { ctx.clearRect(0, 0, cv.width, cv.height); ctx.fillStyle = '#fff';
+        for (const s of stars) { ctx.globalAlpha = .2 + .6 * Math.abs(Math.sin(s.p + t * s.s)); ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, 6.28); ctx.fill(); }
+        if (!reduced) requestAnimationFrame(frame); };
+      requestAnimationFrame(frame);
+    })();
+    const burst = (() => {
+      const cv = $('fx'), ctx = cv.getContext('2d'), ps = []; let running = false;
+      const resize = () => { cv.width = innerWidth; cv.height = innerHeight; }; resize(); addEventListener('resize', resize);
+      const loop = () => { ctx.clearRect(0, 0, cv.width, cv.height);
+        for (let i = ps.length - 1; i >= 0; i--) { const p = ps[i]; p.x += p.vx; p.y += p.vy; p.vy += .05; p.life--;
+          if (p.life <= 0) { ps.splice(i, 1); continue; } ctx.globalAlpha = p.life / 60; ctx.fillStyle = p.c; ctx.fillRect(p.x, p.y, 2.5, 2.5); }
+        if (ps.length) requestAnimationFrame(loop); else { running = false; ctx.clearRect(0, 0, cv.width, cv.height); } };
+      return el => { if (reduced) return; const b = el.getBoundingClientRect(), x = b.left + b.width / 2, y = b.top + b.height / 2;
+        for (let i = 0; i < 30; i++) { const a = Math.random() * 6.28, v = 1 + Math.random() * 2.5; ps.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 40 + Math.random() * 20, c: ['#ffd700', '#00cc00', '#ffff66'][i % 3] }); }
+        if (!running) { running = true; requestAnimationFrame(loop); } };
+    })();
+    const onVisible = (el, fn) => new IntersectionObserver((es, o) => es.forEach(e => { if (e.isIntersecting) { fn(); o.disconnect(); } }), { threshold: .3 }).observe(el);
+    document.querySelectorAll('.reveal').forEach(el => onVisible(el, () => el.classList.add('visible')));
+    const wait = ms => new Promise(r => setTimeout(r, reduced ? 0 : ms));
 
-    const grid = $('grid');
-    grid.style.gridTemplateColumns = `repeat(${p}, 2.2rem)`;
-    grid.innerHTML = '';
-    [...s].forEach((ch, i) => {
-      const d = document.createElement('div');
-      d.className = `cell ${ch === '?' ? 'q' : ch}` + (bad[i % p] ? ' badcol' : '');
-      d.innerHTML = `<small>${i}</small>${ch}`;
-      grid.appendChild(d);
-    });
-    cols.forEach((c, k) => {
-      const h = document.createElement('div');
-      const distinct = [...new Set(c)];
-      h.className = 'colhead ' + (bad[k] ? 'badc' : 'okc');
-      h.textContent = bad[k] ? '✗' : (distinct[0] ?? '*');
-      grid.appendChild(h);
-    });
+    /* wrapped-barcode widget: cells keep their DOM node, so changing p animates the wrap */
+    function wrapWidget(box) {
+      const CELL = 2.6; // rem incl. gap
+      let s = '', cells = [], foots = [];
+      const setText = text => {
+        s = text; box.innerHTML = ''; foots = [];
+        cells = [...s].map((ch, i) => { const d = document.createElement('div'); d.className = `cell ${ch === '?' ? 'q' : ch}`; d.innerHTML = `<small>${i}</small>${ch}`; box.appendChild(d); return d; });
+      };
+      const show = p => {
+        const rows = Math.ceil(s.length / p), cols = columns(s, p), bad = cols.map(c => !isConsistent(c));
+        cells.forEach((d, i) => { d.style.left = (i % p) * CELL + 'rem'; d.style.top = Math.floor(i / p) * CELL + 'rem'; d.classList.toggle('bad', bad[i % p]); });
+        while (foots.length < p) { const f = document.createElement('div'); f.className = 'foot'; box.appendChild(f); foots.push(f); }
+        while (foots.length > p) foots.pop().remove();
+        foots.forEach((f, k) => {
+          f.style.left = k * CELL + 'rem'; f.style.top = rows * CELL + .1 + 'rem';
+          f.className = 'foot ' + (bad[k] ? 'bad' : 'ok'); f.textContent = bad[k] ? '✗' : ([...new Set(cols[k])][0] ?? '*');
+        });
+        box.style.width = p * CELL - .4 + 'rem'; box.style.height = rows * CELL + 1.4 + 'rem';
+        return !bad.some(Boolean);
+      };
+      return { setText, show };
+    }
+    const verdict = (el, s, p, ok) => {
+      el.className = 'verdict ' + (ok ? 'ok' : 'bad');
+      el.innerHTML = ok ? `✅ p = ${p} is valid. Footer = the forced instruction, * = free.` : `❌ p = ${p} fails: red columns mix colours.`;
+    };
 
-    const v = $('verdict');
-    if (!s.length) { v.textContent = ''; return; }
-    const ok = !bad.some(Boolean);
-    v.className = 'verdict ' + (ok ? 'ok' : 'bad');
-    v.textContent = ok
-      ? `✅ p = ${p} is valid (column footer = forced instruction, * = free)`
-      : `❌ p = ${p} is invalid (red columns have conflicting colors)`;
+    /* ---------- 1. wrap ---------- */
+    (() => {
+      const s = 'o??v???y', w = wrapWidget($('wrap1'));
+      w.setText(s); $('wP').max = s.length;
+      const set = p => { $('wPv').textContent = p; verdict($('wVerdict'), s, p, w.show(p)); if (p === solveSingle(s)) $('wVerdict').innerHTML += ' <span class="ans">The smallest!</span>'; };
+      $('wP').oninput = e => set(+e.target.value);
+      set(1);
+      onVisible($('wrap1'), async () => { for (let p = 2; p <= 5; p++) { await wait(1200); $('wP').value = p; set(p); } });
+    })();
+
+    /* ---------- 2. search ---------- */
+    (() => {
+      const tbl = $('search');
+      const rows = EXAMPLES.map(s => { const tr = document.createElement('tr'); tr.innerHTML = `<td class="code"><code>${s}</code></td><td class="p"></td><td class="res"></td>`; tbl.appendChild(tr); return tr; });
+      let running = false;
+      const run = async () => {
+        if (running) return; running = true; let total = 0; $('sum').textContent = '';
+        rows.forEach(r => { r.querySelector('.p').innerHTML = ''; r.querySelector('.res').textContent = ''; });
+        for (const [i, s] of EXAMPLES.entries()) {
+          const tr = rows[i]; tr.classList.add('now');
+          for (let p = 1; p <= s.length; p++) {
+            const ok = valid(s, p);
+            tr.querySelector('.p').insertAdjacentHTML('beforeend', `<span class="try ${ok ? 'yes' : 'no'}">${p}</span>`);
+            await wait(260);
+            if (ok) { tr.querySelector('.res').innerHTML = `<span class="big">${p}</span>`; total += p; break; }
+          }
+          tr.classList.remove('now');
+        }
+        $('sum').innerHTML = `Part 1 sums them: <span class="big">${total}</span>`;
+        burst($('sum')); running = false;
+      };
+      $('sRun').onclick = run;
+      onVisible(tbl, run);
+    })();
+
+    /* ---------- 3. weak vs strong ---------- */
+    (() => {
+      const s = 'r?b', box = $('pairs');
+      box.innerHTML = [...s].map(ch => `<div class="cell ${ch === '?' ? 'q' : ch}">${ch}</div>`).join('');
+      const cells = [...box.children];
+      const links = [0, 1].map(i => { const l = document.createElement('div'); l.className = 'link okc'; l.textContent = '✓ ~'; box.appendChild(l); return l; });
+      const arc = document.createElement('div'); arc.className = 'arc'; box.appendChild(arc);
+      const layout = () => {
+        const b = box.getBoundingClientRect(), mid = i => { const r = cells[i].getBoundingClientRect(); return r.left - b.left + r.width / 2; };
+        links.forEach((l, i) => { l.style.left = (mid(i) + mid(i + 1)) / 2 - 12 + 'px'; });
+        arc.style.left = mid(0) + 'px'; arc.style.width = mid(2) - mid(0) + 'px';
+      };
+      const set = strong => {
+        $('weak').classList.toggle('on', !strong); $('strong').classList.toggle('on', strong);
+        layout(); arc.style.opacity = strong ? 1 : 0; links.forEach(l => l.style.opacity = strong ? .35 : 1);
+        cells.forEach(c => c.style.boxShadow = strong && !c.classList.contains('q') ? '0 0 12px rgba(255,85,85,.8)' : 'none');
+        $('pCaption').innerHTML = strong
+          ? 'One column holds <code>r</code> and <code>b</code>: <span class="badc">p = 1 is invalid</span>. The answer is <span class="big">3</span>.'
+          : 'Each neighbour pair is compatible, so <span class="okc">p = 1 looks fine</span>… but it can\'t be: one instruction can\'t print both red and blue.';
+      };
+      $('weak').onclick = () => set(false); $('strong').onclick = () => set(true);
+      addEventListener('resize', layout);
+      onVisible(box, () => { set(false); setTimeout(() => set(true), reduced ? 0 : 2500); });
+    })();
+
+    /* ---------- 4. try it ---------- */
+    (() => {
+      const w = wrapWidget($('wrap2'));
+      let p = 1, s = '';
+      const barcode = () => $('barcode').value.trim().replace(/[^roygbv?]/g, '');
+      const render = () => { p = Math.max(1, Math.min(p, Math.max(1, s.length))); $('pval').textContent = p; if (s.length) verdict($('tVerdict'), s, p, w.show(p)); else $('tVerdict').textContent = ''; };
+      const load = () => { s = barcode(); p = 1; w.setText(s); render(); };
+      $('inc').onclick = () => { p++; render(); };
+      $('dec').onclick = () => { p--; render(); };
+      $('find').onclick = async () => {
+        const target = solveSingle(s);
+        for (p = 1; p <= target; p++) { render(); await wait(650); }
+        p = target; render(); $('tVerdict').innerHTML += ` <span class="ans">Smallest p = ${target}</span>`; burst($('wrap2'));
+      };
+      $('barcode').oninput = load;
+      document.querySelectorAll('[data-ex]').forEach(b => b.onclick = () => { $('barcode').value = b.dataset.ex; load(); });
+      load();
+    })();
   }
-
-  $('inc').onclick = () => { p++; render(); };
-  $('dec').onclick = () => { p--; render(); };
-  $('barcode').oninput = () => { p = 1; render(); };
-  document.querySelectorAll('[data-ex]').forEach(b =>
-    b.onclick = () => { $('barcode').value = b.dataset.ex; p = 1; render(); });
-  render();
 </script>
 </body>
 </html>

@@ -2,64 +2,133 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Day 9 – Peaceful Parlor: explainer</title>
 <style>
-  :root { --bg:#0f0f23; --fg:#cccccc; --dim:#666; --ok:#00cc00; --bad:#ff4444; --accent:#ffff66; --mid:#c39bd3; --off:#5dade2; }
-  body { background:var(--bg); color:var(--fg); font-family: "Source Code Pro", Consolas, monospace; max-width: 860px; margin: 2rem auto; padding: 0 1rem; line-height:1.5; }
-  h1, h2, h3 { color: var(--ok); font-weight: normal; }
-  h1 { text-shadow: 0 0 5px var(--ok); }
+  :root { --bg:#0f0f23; --fg:#cccccc; --dim:#666; --ok:#00cc00; --bad:#ff5555; --accent:#ffff66; --gold:#ffd700; --panel:#10101a; --line:#222; }
+  * { box-sizing: border-box; }
+  body { background: var(--bg); color: var(--fg); font-family: "Source Code Pro", Consolas, monospace; max-width: 900px; margin: 0 auto; padding: 0 1rem 5rem; line-height: 1.55; overflow-x: hidden; }
+  #stars, #fx { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; }
+  #stars { z-index: -1; } #fx { z-index: 50; }
+  h1, h2, h3 { font-weight: normal; }
+  h2 { color: var(--ok); text-shadow: 0 0 6px rgba(0,204,0,.6); margin-top: 3rem; }
+  h2 .num { color: var(--gold); text-shadow: 0 0 8px var(--gold); margin-right: .4rem; }
+  h3 { color: var(--ok); font-size: 1rem; margin: 1rem 0 .4rem; }
   code { color: var(--accent); }
-  pre { background:#10101a; border:1px solid #222; padding:.5rem .8rem; overflow-x:auto; font-size:.85rem; }
-  pre code { color: var(--fg); }
-  .controls { display:flex; gap:1rem; align-items:center; flex-wrap:wrap; margin: 1rem 0; }
-  textarea, select { background:#10101a; color:var(--fg); border:1px solid #333; padding:.3rem .5rem; font: inherit; }
-  textarea { width: 100%; height: 9rem; box-sizing: border-box; }
-  input[type=range] { flex:1; min-width: 160px; accent-color: var(--ok); }
-  button { background:#10101a; color:var(--ok); border:1px solid #333; font: inherit; padding:.2rem .7rem; cursor:pointer; }
-  button:hover { border-color: var(--ok); }
-  button:disabled { color: var(--dim); cursor: default; border-color:#222; }
-  button.sel { border-color: var(--accent); color: var(--accent); }
-  ol li { margin-bottom: .4rem; }
-  details { border:1px solid #333; padding:.5rem 1rem; margin: 1rem 0; }
-  summary { cursor:pointer; color: var(--ok); }
-  details ul li { margin-bottom: .4rem; }
+  pre { background: var(--panel); border: 1px solid var(--line); padding: .7rem 1rem; overflow-x: auto; font-size: .82rem; border-radius: 6px; }
+  pre code { color: var(--fg); } pre .kw { color: #ff79c6; } pre .cm { color: #6272a4; }
+  .hero { text-align: center; padding: 4rem 0 1rem; }
+  .hero .pre { color: var(--dim); letter-spacing: .3em; font-size: .85rem; }
+  .hero h1 { color: var(--ok); text-shadow: 0 0 8px var(--ok); font-size: clamp(1.6rem, 4.5vw, 2.6rem); margin: .5rem 0 1rem; }
+  .hero .tag { max-width: 640px; margin: 0 auto; }
+  .reveal { opacity: 0; transform: translateY(24px); transition: opacity .7s ease, transform .7s ease; }
+  .reveal.visible { opacity: 1; transform: none; }
+  .panel { background: rgba(16,16,26,.85); border: 1px solid var(--line); border-radius: 10px; padding: 1rem 1.2rem; margin: 1rem 0; box-shadow: 0 0 30px rgba(0,0,0,.4); }
+  .controls { display: flex; gap: .6rem; align-items: center; flex-wrap: wrap; margin: .8rem 0; justify-content: center; }
+  button { background: var(--panel); color: var(--ok); border: 1px solid #333; font: inherit; padding: .3rem .9rem; cursor: pointer; border-radius: 5px; transition: all .2s; }
+  button:hover:not(:disabled) { border-color: var(--gold); color: var(--gold); box-shadow: 0 0 12px rgba(255,215,0,.3); }
+  button:disabled { color: var(--dim); cursor: default; border-color: #222; }
+  button.on, button.sel { border-color: var(--accent); color: var(--accent); }
+  input[type=text], textarea, select { background: var(--panel); color: var(--fg); border: 1px solid #333; border-radius: 6px; padding: .35rem .55rem; font: inherit; }
+  textarea { width: 100%; resize: vertical; }
+  input[type=range] { accent-color: var(--gold); }
+  .big { font-size: 1.15rem; color: var(--gold); text-shadow: 0 0 8px rgba(255,215,0,.6); }
+  .caption { text-align: center; min-height: 3em; }
   .error { color: var(--bad); }
-  .caption { min-height: 3em; }
-  .ok { color: var(--ok); } .bad { color: var(--bad); } .dim { color: var(--dim); } .hl { color: var(--accent); } .mid { color: var(--mid); }
-  .legend span { display:inline-block; width:.8rem; height:.8rem; vertical-align:middle; margin: 0 .3rem 0 .8rem; }
-  .board { display:flex; gap:1.2rem; flex-wrap:wrap; align-items:flex-start; }
-  #grid { background:#10101a; border:1px solid #222; }
-  #grid rect.cell { cursor:pointer; }
-  .side { flex:1; min-width: 220px; font-size:.9rem; }
-  .stats td { padding:.1rem .5rem .1rem 0; }
+  .dim { color: var(--dim); }
+  details { border: 1px solid #333; border-radius: 8px; padding: .5rem 1rem; margin: 1rem 0; background: rgba(16,16,26,.8); }
+  summary { cursor: pointer; color: var(--ok); }
+  ul li, ol li { margin-bottom: .45rem; }
+  .verdict { text-align: center; font-size: 1.1rem; }
+  .verdict.ok { color: var(--ok); } .verdict.bad { color: var(--bad); }
+  .note { text-align: center; font-size: .8rem; color: var(--dim); }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } .reveal { opacity: 1; transform: none; } }
+
+  :root { --mid:#c39bd3; --off:#5dade2; }
+  .ok { color: var(--ok); } .bad { color: var(--bad); } .hl { color: var(--accent); } .mid { color: var(--mid); }
+  textarea { height: 9rem; }
+  input[type=range] { flex: 1; min-width: 160px; }
+  .legend { text-align: center; font-size: .82rem; }
+  .legend span { display: inline-block; width: .8rem; height: .8rem; vertical-align: middle; margin: 0 .3rem 0 .9rem; }
+  .board { display: flex; gap: 1.2rem; flex-wrap: wrap; align-items: flex-start; justify-content: center; }
+  #grid { background: #0a0a16; border: 1px solid #262640; border-radius: 6px; max-width: 100%; height: auto; }
+  #grid rect.cell { cursor: pointer; }
+  .side { flex: 1; min-width: 220px; max-width: 300px; font-size: .9rem; }
+  .stats td { padding: .1rem .5rem .1rem 0; font-variant-numeric: tabular-nums; }
   .stats td:first-child { color: var(--dim); }
-  .perf { width:100%; border-collapse: collapse; font-size:.9rem; }
-  .perf th { color: var(--dim); font-weight: normal; text-align:left; border-bottom:1px solid #333; padding:.3rem .4rem; }
-  .perf td { padding:.4rem; border-bottom:1px solid #1d1d2d; vertical-align:top; }
-  .perf td.num { text-align:right; white-space:nowrap; }
+  .stats td:last-child { color: var(--gold); }
+  .perf { width: 100%; border-collapse: collapse; font-size: .88rem; }
+  .perf th { color: var(--dim); font-weight: normal; text-align: left; border-bottom: 1px solid #333; padding: .3rem .4rem; }
+  .perf td { padding: .4rem; border-bottom: 1px solid #1d1d2d; vertical-align: top; }
+  .perf td.num { text-align: right; white-space: nowrap; }
+  /* consistency demo */
+  .rule { display: flex; gap: 2rem; justify-content: center; align-items: center; flex-wrap: wrap; }
+  .rule svg { background: #0a0a16; border: 1px solid #262640; border-radius: 8px; }
+  .opts { display: grid; grid-template-columns: repeat(3, 3.4rem); gap: .5rem; }
+  .opt { text-align: center; border: 1px solid #333; border-radius: 6px; padding: .2rem; transition: all .35s; }
+  .opt svg { display: block; margin: 0 auto; border: none; background: none; }
+  .opt.keep { border-color: var(--ok); box-shadow: 0 0 10px rgba(0,204,0,.4); }
+  .opt.drop { opacity: .25; transform: scale(.9); }
+  .opt small { font-size: .7rem; color: var(--dim); }
 </style>
 </head>
 <body>
-<h1>--- Day 9: Peaceful Parlor ---</h1>
+<canvas id="stars"></canvas>
+<canvas id="fx"></canvas>
 
-<h2>The idea</h2>
-<ol>
-  <li><strong>Model every cell as the set of tiles it could still be.</strong> The grid is a <code>Map&lt;int * int, Set&lt;Tile&gt;&gt;</code>. A tile is the set of directions it connects to, so an obstruction is the empty set. A given trace starts with one option, and a damaged trace starts with all six. Cells off the board count as obstructions.</li>
-  <li><strong>A tile is consistent</strong> when, in every direction, the neighbour still has some option that agrees about the connection. If I point east, my east neighbour must be able to point west, and if I don't point east, it must be able not to.</li>
-  <li><strong>Part 1</strong>: remove inconsistent tiles until nothing changes (a fixpoint). Each cell left with exactly one option is a deduced trace, so add up its print time. This rule is strictly stronger than the puzzle's "two neighbours already connect to it": a cell that is still undecided can also rule out options for its neighbours.</li>
-  <li><strong>Part 2</strong> wants one closed loop through every trace. The local rule can't see "one loop", so the solution has to search:
-    <ul>
-      <li>pick the undecided cell with the fewest options left, and try each option in turn,</li>
-      <li>propagate the consequences; a cell with no options left is a contradiction, so backtrack,</li>
-      <li>follow the chains of decided traces through every cell that just changed; a chain that closes before it has covered every trace is a <em>sub-loop</em>, so backtrack too.</li>
-    </ul>
-  </li>
-  <li>A board where every cell is decided and no sub-loop ever closed is exactly one loop.</li>
-</ol>
+<section class="hero">
+  <div class="pre">ADVENT OF CODE 2026 · DAY 9</div>
+  <h1>--- Day 9: Peaceful Parlor ---</h1>
+  <p class="tag">A circuit board of pipe-like traces, some of them damaged. Part 1: which damaged traces can be deduced? Part 2: repair the board so all traces form one single closed loop.</p>
+</section>
 
-<details>
-  <summary>Learn more: how it got fast enough</summary>
+<section class="reveal">
+  <h2><span class="num">1.</span>Every cell is a set of options</h2>
+  <p>The grid is a <code>Map&lt;int * int, Set&lt;Tile&gt;&gt;</code>. A tile is the set of directions it connects to, so an obstruction is the empty set. A given trace starts with one option, a damaged one with all six. Cells off the board count as obstructions.</p>
+  <p><strong>A tile is consistent</strong> when, in every direction, the neighbour still has some option that agrees about the connection: if I point east, my east neighbour must be able to point west, and if I don't point east, it must be able not to. <strong>Click the east neighbour</strong> to change it and watch which options of the middle cell survive:</p>
+  <div class="panel">
+    <div class="rule"><svg id="ruleCell" width="200" height="110" viewBox="0 0 200 110"></svg><div class="opts" id="ruleOpts"></div></div>
+    <p class="caption" id="ruleCaption"></p>
+  </div>
+</section>
+
+<section class="reveal">
+  <h2><span class="num">2.</span>Watch it solve</h2>
+  <p><strong>Part 1</strong> removes inconsistent tiles until nothing changes (a fixpoint) and sums the print time of every cell left with exactly one option. That rule is stronger than the puzzle's "two neighbours already connect to it", because an undecided cell can still rule out options for its neighbours.</p>
+  <p><strong>Part 2</strong> wants one closed loop through every trace, which the local rule can't see. So it searches: guess the undecided cell with the fewest options, propagate, and backtrack on a contradiction (a cell with no options left) or on a <em>sub-loop</em> that closes before covering every trace.</p>
+  <div class="panel">
+    <div class="controls"><button id="ex1">first example</button><button id="ex2">3×3</button><button id="ex3">larger example</button></div>
+    <textarea id="board" spellcheck="false"></textarea>
+    <div class="controls"><button id="apply">apply</button><span class="dim">Or paste your own board, up to 40×40. Everything runs in your browser.</span></div>
+    <div id="inputError" class="error"></div>
+    <div class="controls"><button id="mode1" class="sel">Part 1: deduce</button><button id="mode2">Part 2: complete the loop</button></div>
+    <div class="controls">
+      <button id="prev">◀</button><button id="play">▶ play</button><button id="next">▶|</button>
+      <span id="stepNo" class="dim"></span><input id="slider" type="range" min="0" value="0">
+      <select id="speed"><option value="300">slow</option><option value="80" selected>normal</option><option value="15">fast</option></select>
+    </div>
+    <div class="legend">
+      <span style="background:var(--fg)"></span>given<span style="background:var(--ok)"></span>deduced<span style="background:var(--mid)"></span>guessed
+      <span style="background:var(--bad)"></span>contradiction / sub-loop<span style="border:2px solid var(--accent);box-sizing:border-box"></span>current cell
+    </div>
+    <div class="board">
+      <svg id="grid"></svg>
+      <div class="side">
+        <table class="stats">
+          <tr><td>print time</td><td id="sTime"></td></tr><tr><td>undecided</td><td id="sOpen"></td></tr>
+          <tr><td>guesses</td><td id="sGuess"></td></tr><tr><td>backtracks</td><td id="sBack"></td></tr><tr><td>depth</td><td id="sDepth"></td></tr>
+        </table>
+        <p id="cellInfo" class="dim">Click a cell to see the tiles it could still be. Faint lines show every direction an undecided cell might connect to, and the digit is its number of options.</p>
+      </div>
+    </div>
+    <p id="caption" class="caption"></p>
+  </div>
+</section>
+
+<section class="reveal">
+  <h2><span class="num">3.</span>How it got fast enough</h2>
   <p>The first two attempts didn't finish on the real 140×140 input. Profiling showed why, instead of guessing.</p>
+  <div class="panel">
   <table class="perf">
     <tr><th>Attempt</th><th>Result</th><th>Why</th></tr>
     <tr><td>DFS along the loop path: start at a known tile and choose the next shape step by step</td><td class="num bad">&gt; 100 s</td>
@@ -69,6 +138,8 @@
     <tr><td>Same search with a <strong>worklist</strong>: re-check only the neighbours of a cell that shrank, and follow only the chains through changed cells</td><td class="num ok">24 s</td>
       <td>The work now scales with what changed instead of with the board. That's 24 s end to end, including fsi startup and the tests.</td></tr>
   </table>
+
+  </div>
   <ul>
     <li><strong>Constraint propagation</strong>: the worklist is the classic AC-3 algorithm. The fixpoint it reaches doesn't depend on the order of the worklist, so part 1's slower global fixpoint finds exactly the same cells.</li>
     <li><strong>How much searching?</strong> On my input, this page's JS port of the same algorithm visits 1,883 search nodes and backtracks 1,398 times. So guessing matters: propagation alone leaves ~1,700 cells undecided.</li>
@@ -77,9 +148,8 @@
     <li><strong>Immutable all the way</strong>: each guess is a new <code>Map</code> that shares structure with its parent, so backtracking is just returning <code>None</code>. There's no undo log.</li>
     <li><strong><code>int64</code></strong>: position factors reach ~139,000 and the board has ~19,600 cells, so the sum overflows <code>int32</code>.</li>
   </ul>
-</details>
 
-<details>
+  <details>
   <summary>The F# search</summary>
 <pre><code>let rec propagate grid changed worklist =
     match worklist with
@@ -107,55 +177,52 @@ let completeLoop (grid: Grid) =
     search grid (Set.ofList cells) cells</code></pre>
 </details>
 
-<h2>Try it</h2>
-<div class="controls">
-  Examples:
-  <button id="ex1">first example</button>
-  <button id="ex2">3×3</button>
-  <button id="ex3">larger example</button>
-</div>
-<textarea id="board" spellcheck="false"></textarea>
-<div class="controls">
-  <button id="apply">apply</button>
-  <span class="dim">Or paste your own board, up to 40×40. Everything runs in your browser.</span>
-</div>
-<div id="inputError" class="error"></div>
-
-<div class="controls">
-  <button id="mode1" class="sel">Part 1: deduce</button>
-  <button id="mode2">Part 2: complete the loop</button>
-</div>
-<div class="controls">
-  <button id="prev">◀</button>
-  <button id="play">▶ play</button>
-  <button id="next">▶|</button>
-  <span id="stepNo" class="dim"></span>
-  <input id="slider" type="range" min="0" value="0">
-  <select id="speed"><option value="300">slow</option><option value="80" selected>normal</option><option value="15">fast</option></select>
-</div>
-<div class="legend">
-  <span style="background:var(--fg)"></span>given
-  <span style="background:var(--ok)"></span>deduced
-  <span style="background:var(--mid)"></span>guessed
-  <span style="background:var(--bad)"></span>contradiction / sub-loop
-  <span style="border:2px solid var(--accent);box-sizing:border-box"></span>current cell
-</div>
-<div class="board">
-  <svg id="grid"></svg>
-  <div class="side">
-    <table class="stats">
-      <tr><td>print time</td><td id="sTime"></td></tr>
-      <tr><td>undecided</td><td id="sOpen"></td></tr>
-      <tr><td>guesses</td><td id="sGuess"></td></tr>
-      <tr><td>backtracks</td><td id="sBack"></td></tr>
-      <tr><td>depth</td><td id="sDepth"></td></tr>
-    </table>
-    <p id="cellInfo" class="dim">Click a cell to see the tiles it could still be. Faint lines show every direction an undecided cell might connect to, and the digit is its number of options.</p>
-  </div>
-</div>
-<p id="caption" class="caption"></p>
+</section>
 
 <script>
+  /* ---------- shared page effects: starfield, small burst, scroll reveal, autoplay ---------- */
+  const FX = (() => {
+    if (typeof document === 'undefined') return null;
+    const $ = id => document.getElementById(id);
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    (() => {
+      const cv = $('stars'), ctx = cv.getContext('2d'); let stars = [];
+      const resize = () => { cv.width = innerWidth; cv.height = innerHeight;
+        stars = Array.from({ length: Math.round(innerWidth * innerHeight / 7000) }, () => ({ x: Math.random() * cv.width, y: Math.random() * cv.height, r: Math.random() * 1.2 + .2, p: Math.random() * 6.28, s: Math.random() * .0015 + .0004 })); };
+      resize(); addEventListener('resize', resize);
+      const frame = t => { ctx.clearRect(0, 0, cv.width, cv.height); ctx.fillStyle = '#fff';
+        for (const s of stars) { ctx.globalAlpha = .2 + .6 * Math.abs(Math.sin(s.p + t * s.s)); ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, 6.28); ctx.fill(); }
+        if (!reduced) requestAnimationFrame(frame); };
+      requestAnimationFrame(frame);
+    })();
+    const burst = (() => {
+      const cv = $('fx'), ctx = cv.getContext('2d'), ps = []; let running = false;
+      const resize = () => { cv.width = innerWidth; cv.height = innerHeight; }; resize(); addEventListener('resize', resize);
+      const loop = () => { ctx.clearRect(0, 0, cv.width, cv.height);
+        for (let i = ps.length - 1; i >= 0; i--) { const p = ps[i]; p.x += p.vx; p.y += p.vy; p.vy += .05; p.life--;
+          if (p.life <= 0) { ps.splice(i, 1); continue; } ctx.globalAlpha = p.life / 60; ctx.fillStyle = p.c; ctx.fillRect(p.x, p.y, 2.5, 2.5); }
+        if (ps.length) requestAnimationFrame(loop); else { running = false; ctx.clearRect(0, 0, cv.width, cv.height); } };
+      return el => { if (reduced || !el) return; const b = el.getBoundingClientRect(), x = b.left + b.width / 2, y = b.top + b.height / 2;
+        for (let i = 0; i < 30; i++) { const a = Math.random() * 6.28, v = 1 + Math.random() * 2.5; ps.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 40 + Math.random() * 20, c: ['#ffd700', '#00cc00', '#ffff66'][i % 3] }); }
+        if (!running) { running = true; requestAnimationFrame(loop); } };
+    })();
+    const onVisible = (el, fn) => new IntersectionObserver((es, o) => es.forEach(e => { if (e.isIntersecting) { fn(); o.disconnect(); } }), { threshold: .25 }).observe(el);
+    document.querySelectorAll('.reveal').forEach(el => onVisible(el, () => el.classList.add('visible')));
+    const wait = ms => new Promise(r => setTimeout(r, reduced ? 0 : ms));
+    /* stepper: wires a play button to a step function that returns false when it reached the end */
+    const player = (btn, step, ms, onDone) => {
+      let timer = null;
+      const stop = () => { clearInterval(timer); timer = null; btn.textContent = '▶ play'; };
+      btn.onclick = () => {
+        if (timer) return stop();
+        btn.textContent = '⏸ pause';
+        timer = setInterval(() => { if (!step()) { stop(); onDone?.(); } }, ms);
+      };
+      return { stop, start: () => { if (!timer) btn.onclick(); } };
+    };
+    return { burst, onVisible, wait, reduced, player };
+  })();
+
   // ---------- model: mirrors part2.fsx ----------
   const N = 1, E = 2, S = 4, W = 8;
   const DIRS = [[N, 0, -1], [E, 1, 0], [S, 0, 1], [W, -1, 0]];
@@ -451,7 +518,7 @@ L...#...-.
       if (state.at === state.frames.length - 1) state.at = 0;
       $('play').textContent = '⏸ pause';
       state.timer = setInterval(() => {
-        if (state.at >= state.frames.length - 1) return stop();
+        if (state.at >= state.frames.length - 1) { stop(); if (['done', 'solved'].includes(state.frames.at(-1).type)) FX.burst($('grid')); return; }
         state.at++; drawFrame();
       }, +$('speed').value);
     }
@@ -467,9 +534,44 @@ L...#...-.
     $('grid').onclick = e => { const i = e.target.dataset.i; if (i === undefined) return; state.clicked = +i; drawFrame(); };
     for (const id of Object.keys(EXAMPLES)) $(id).onclick = () => load(EXAMPLES[id]);
     load(EXAMPLES.ex1);
+    /* ---------- consistency rule demo ---------- */
+    (() => {
+      const choices = [[2], [1], [0], [4], [1, 2, 3, 4, 5, 6]]; // -, |, obstruction, 7, anything
+      let k = 0;
+      const tileSvg = (mask, size, colour, width) => {
+        const c = size / 2, ends = { [N]: [c, 0], [E]: [size, c], [S]: [c, size], [W]: [0, c] };
+        let dirs = 0; for (const t of mask) dirs |= TILES[t];
+        return DIRS.filter(([d]) => dirs & d).map(([d]) => `<line x1="${c}" y1="${c}" x2="${ends[d][0]}" y2="${ends[d][1]}" stroke="${colour}" stroke-width="${width}" stroke-linecap="round"/>`).join('');
+      };
+      const draw = () => {
+        const opts = choices[k], obst = opts.length === 1 && opts[0] === 0, any = opts.length > 1;
+        const pointsW = opts.some(t => TILES[t] & W), notW = opts.some(t => !(TILES[t] & W));
+        const keep = t => (TILES[t] & E) ? pointsW : notW;
+        $('ruleCell').innerHTML =
+          `<g transform="translate(30,25)"><rect width="60" height="60" fill="#10101a" stroke="#333" rx="4"/><text x="30" y="36" text-anchor="middle" fill="#666" font-size="13">me</text></g>` +
+          `<g transform="translate(110,25)" style="cursor:pointer" id="ruleNb"><rect width="60" height="60" fill="${obst ? '#333' : '#10101a'}" stroke="var(--gold)" stroke-width="2" rx="4"/>` +
+          `<g>${obst ? '' : tileSvg(opts, 60, any ? '#3a3a55' : 'var(--fg)', any ? 2 : 6)}</g>` +
+          `<text x="30" y="78" text-anchor="middle" fill="var(--gold)" font-size="11">east âŸ³</text></g>`;
+        $('ruleNb').onclick = () => { k = (k + 1) % choices.length; draw(); };
+        $('ruleOpts').innerHTML = [1, 2, 3, 4, 5, 6].map(t =>
+          `<div class="opt ${keep(t) ? 'keep' : 'drop'}"><svg width="40" height="40">${tileSvg([t], 40, keep(t) ? 'var(--ok)' : '#555', 5)}</svg><small>${SYMS[t]}</small></div>`).join('');
+        const name = obst ? 'an obstruction' : any ? 'still anything' : `a fixed <code>${SYMS[opts[0]]}</code>`;
+        $('ruleCaption').innerHTML = `East neighbour is ${name}. ` +
+          (pointsW && notW ? 'It can go either way, so nothing is ruled out yet.'
+            : pointsW ? 'It <em>does</em> point west, so I must point east: only the shapes with an east arm survive.'
+            : 'It can\'t point west, so I must not point east: the shapes with an east arm are pruned.');
+      };
+      draw();
+      let auto = null;
+      FX.onVisible($('ruleCell'), () => { if (!FX.reduced) auto = setInterval(() => { k = (k + 1) % choices.length; draw(); }, 2400); });
+      $('ruleCell').addEventListener('click', () => clearInterval(auto));
+    })();
+    FX.onVisible($('grid'), () => { if (!state.timer) play(); });
+
   }
 
   if (typeof module !== 'undefined') module.exports = { parse, deduce, completeLoop, printTime, render, EXAMPLES };
+
 </script>
 </body>
 </html>
