@@ -1,0 +1,784 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Day 12 – Unfathomable Workshop: explainer</title>
+<style>
+  :root {
+    --bg:#0f0f23; --fg:#cccccc; --dim:#666; --ok:#00cc00; --accent:#ffff66; --gold:#ffd700;
+    --T:#ffd700; --t:#00cc00; --n9:#c39bd3; --n2:#5dade2; --panel:#10101a; --line:#222;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { background: var(--bg); color: var(--fg); font-family: "Source Code Pro", Consolas, monospace; max-width: 940px; margin: 0 auto; padding: 0 1rem 6rem; line-height: 1.55; overflow-x: hidden; }
+  #stars, #fx { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; }
+  #stars { z-index: -1; }
+  #fx { z-index: 50; }
+  h1, h2, h3 { font-weight: normal; }
+  h2 { color: var(--ok); text-shadow: 0 0 6px rgba(0,204,0,.6); margin-top: 3.5rem; }
+  h2 .num { color: var(--gold); text-shadow: 0 0 8px var(--gold); margin-right: .4rem; }
+  code { color: var(--accent); }
+  pre { background: var(--panel); border: 1px solid var(--line); padding: .7rem 1rem; overflow-x: auto; font-size: .82rem; border-radius: 6px; }
+  pre code { color: var(--fg); }
+  pre .kw { color: #ff79c6; } pre .cm { color: #6272a4; } pre .ty { color: #8be9fd; } pre .st { color: #f1fa8c; }
+  .hero { text-align: center; padding: 5rem 0 2rem; position: relative; }
+  .hero .pre { color: var(--dim); letter-spacing: .3em; font-size: .85rem; }
+  .hero h1 {
+    font-size: clamp(1.8rem, 5vw, 3.2rem); margin: .5rem 0 1rem; line-height: 1.15;
+    background: linear-gradient(90deg, #00cc00, #ffff66, #ffd700, #c39bd3, #5dade2, #00cc00);
+    background-size: 300% 100%; -webkit-background-clip: text; background-clip: text; color: transparent;
+    animation: shimmer 8s linear infinite; filter: drop-shadow(0 0 12px rgba(255,215,0,.35));
+  }
+  @keyframes shimmer { to { background-position: 300% 0; } }
+  .hero .tag { font-size: 1.1rem; max-width: 640px; margin: 0 auto; }
+  .hero .scroll { display: inline-block; margin-top: 2.5rem; color: var(--gold); font-size: 1.6rem; animation: bob 1.6s ease-in-out infinite; text-decoration: none; }
+  @keyframes bob { 50% { transform: translateY(8px); } }
+  .tree { font-size: 1rem; line-height: 1.05; color: var(--ok); white-space: pre; margin: 1.5rem auto 0; display: inline-block; text-align: left; }
+  .tree .o { animation: blink 1.4s infinite; }
+  .tree .o:nth-child(2n) { animation-delay: .35s; } .tree .o:nth-child(3n) { animation-delay: .7s; } .tree .o:nth-child(5n) { animation-delay: 1.05s; }
+  .tree .star { color: var(--gold); text-shadow: 0 0 10px var(--gold); animation: pulse 2s infinite; }
+  @keyframes blink { 0%,100% { opacity: 1; filter: brightness(1.4); } 50% { opacity: .25; } }
+  @keyframes pulse { 50% { text-shadow: 0 0 22px var(--gold), 0 0 40px #fff; } }
+  .reveal { opacity: 0; transform: translateY(30px); transition: opacity .8s ease, transform .8s ease; }
+  .reveal.visible { opacity: 1; transform: none; }
+  .card { background: rgba(16,16,26,.82); border: 1px solid var(--line); border-radius: 10px; padding: 1rem 1.2rem; margin: 1rem 0; backdrop-filter: blur(2px); box-shadow: 0 0 30px rgba(0,0,0,.4); }
+  .stage { display: flex; justify-content: center; }
+  canvas.view { background: #0a0a16; border: 1px solid #262640; border-radius: 8px; max-width: 100%; height: auto; box-shadow: 0 0 25px rgba(255,215,0,.07); }
+  .controls { display: flex; gap: .8rem; align-items: center; flex-wrap: wrap; margin: .8rem 0; justify-content: center; }
+  button { background: var(--panel); color: var(--ok); border: 1px solid #333; font: inherit; padding: .3rem .9rem; cursor: pointer; border-radius: 5px; transition: all .2s; }
+  button:hover { border-color: var(--gold); color: var(--gold); box-shadow: 0 0 12px rgba(255,215,0,.35); transform: translateY(-1px); }
+  input[type=range] { accent-color: var(--gold); width: 260px; }
+  .big { font-size: 1.15rem; color: var(--gold); text-shadow: 0 0 8px rgba(255,215,0,.6); }
+  .caption { text-align: center; min-height: 3.2em; color: var(--fg); }
+  .legend { text-align: center; font-size: .85rem; }
+  .legend span.sw { display: inline-block; width: .85rem; height: .85rem; border-radius: 2px; vertical-align: middle; margin: 0 .3rem 0 .9rem; }
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: .8rem; margin-top: .8rem; }
+  .stat { background: #0a0a16; border: 1px solid #262640; border-radius: 8px; padding: .6rem; text-align: center; }
+  .stat .v { font-size: 1.25rem; color: var(--gold); text-shadow: 0 0 8px rgba(255,215,0,.5); font-variant-numeric: tabular-nums; }
+  .stat .l { font-size: .75rem; color: var(--dim); }
+  .stat.bad .v { color: #ff5555; text-shadow: 0 0 8px rgba(255,85,85,.6); }
+  .rooms { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 1rem; }
+  .room { text-align: center; background: #0a0a16; border: 1px solid #262640; border-radius: 8px; padding: .6rem; transition: transform .3s, box-shadow .3s; }
+  .room:hover { transform: translateY(-4px) scale(1.03); box-shadow: 0 0 20px var(--c); }
+  .room h3 { margin: .2rem 0; color: var(--c); text-shadow: 0 0 8px var(--c); }
+  .room .note { font-size: .78rem; color: var(--dim); min-height: 2.4em; }
+  svg .edge { fill: none; stroke-width: 3; stroke-linecap: round; stroke-dasharray: 400; stroke-dashoffset: 400; filter: drop-shadow(0 0 4px currentColor); }
+  .visible svg .edge { animation: draw 1.6s ease forwards; }
+  @keyframes draw { to { stroke-dashoffset: 0; } }
+  svg .door { animation: doorglow 1.8s ease-in-out infinite; }
+  @keyframes doorglow { 50% { opacity: .35; } }
+  svg text { font-family: inherit; }
+  table.growth { width: 100%; border-collapse: collapse; font-size: .85rem; font-variant-numeric: tabular-nums; }
+  table.growth th { color: var(--dim); font-weight: normal; text-align: right; border-bottom: 1px solid #333; padding: .3rem .5rem; }
+  table.growth td { padding: .35rem .5rem; text-align: right; border-bottom: 1px solid #1d1d2d; }
+  table.growth td.bar { width: 38%; text-align: left; }
+  table.growth .b { height: .7rem; border-radius: 4px; width: 0; background: linear-gradient(90deg, var(--ok), var(--gold)); box-shadow: 0 0 8px rgba(255,215,0,.5); transition: width 1.2s cubic-bezier(.2,.9,.3,1.2); }
+  table.growth tr.hit td { color: var(--gold); }
+  .tooltip { position: fixed; pointer-events: none; background: rgba(10,10,22,.95); border: 1px solid var(--gold); border-radius: 6px; padding: .4rem .6rem; font-size: .78rem; z-index: 60; opacity: 0; transition: opacity .15s; white-space: pre; box-shadow: 0 0 14px rgba(255,215,0,.3); }
+  .finale { text-align: center; padding: 3rem 0 2rem; }
+  .finale .answer { font-size: clamp(2.4rem, 9vw, 5rem); color: var(--gold); text-shadow: 0 0 20px var(--gold), 0 0 50px rgba(255,215,0,.5); font-variant-numeric: tabular-nums; letter-spacing: .03em; }
+  .finale .stars { font-size: 2rem; letter-spacing: .4em; }
+  .finale .stars span { display: inline-block; animation: spin 3s ease-in-out infinite; color: var(--gold); text-shadow: 0 0 12px var(--gold); }
+  .finale .stars span:nth-child(2) { animation-delay: .3s; } .finale .stars span:nth-child(3) { animation-delay: .6s; }
+  @keyframes spin { 0%,70%,100% { transform: rotate(0) scale(1); } 85% { transform: rotate(180deg) scale(1.4); } }
+  details { border: 1px solid #333; border-radius: 8px; padding: .5rem 1rem; margin: 1rem 0; background: rgba(16,16,26,.8); }
+  summary { cursor: pointer; color: var(--ok); }
+  ol li, ul li { margin-bottom: .45rem; }
+  .ok { color: var(--ok); } .warn { color: #ffb86c; } .dim { color: var(--dim); } .hl { color: var(--accent); }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } .reveal { opacity: 1; transform: none; } }
+</style>
+</head>
+<body>
+<canvas id="stars"></canvas>
+<canvas id="fx"></canvas>
+<div class="tooltip" id="tip"></div>
+
+<section class="hero">
+  <div class="pre">ADVENT OF CODE 2026 · THE FINAL PUZZLE</div>
+  <h1>--- Day 12: Unfathomable Workshop ---</h1>
+  <p class="tag">A map with <span class="big">10¹⁴</span> cells in the example, and <span class="big">~10²⁵</span> in the real input.<br>
+  You can't BFS it. But at every zoom level it's built from the same few pieces, and that's the way in.</p>
+  <div class="tree" id="tree"></div><br>
+  <a class="scroll" href="#s1">▼</a>
+</section>
+
+<section id="s1" class="reveal">
+  <h2><span class="num">1.</span>The puzzle</h2>
+  <p>Room <code>T</code>'s template is a 5×5 grid of room names. Replace each name with that room's 5×5 floor plan and you get a 25×25 maze. Find the fewest steps from any open cell in the left column to any open cell in the right column. With no expansions, that's a plain BFS:</p>
+  <div class="card">
+    <div class="stage"><canvas class="view" id="cellCanvas" width="520" height="520"></canvas></div>
+    <div class="controls"><button id="cellReplay">▶ Replay</button><span>steps: <span class="big" id="cellSteps">0</span></span></div>
+    <div class="legend" id="legend1"></div>
+  </div>
+</section>
+
+<section class="reveal">
+  <h2><span class="num">2.</span>Then it goes fractal</h2>
+  <p>Before the floor plans go in, every room name is replaced by that room's own template, and this repeats <strong>eight times</strong>. Drag the slider to see the map of room names grow:</p>
+  <div class="card">
+    <div class="stage"><canvas class="view" id="zoomCanvas" width="500" height="500"></canvas></div>
+    <div class="controls"><span>expansions</span><input type="range" id="zoomSlider" min="0" max="8" value="0"><span class="big" id="zoomVal">0</span></div>
+    <div class="caption" id="zoomCaption"></div>
+    <div class="stats">
+      <div class="stat"><div class="v" id="stRooms">5</div><div class="l">room names per side</div></div>
+      <div class="stat"><div class="v" id="stSide">25</div><div class="l">cells per side</div></div>
+      <div class="stat" id="stTotalBox"><div class="v" id="stTotal">625</div><div class="l">cells to BFS</div></div>
+    </div>
+  </div>
+  <p>The example ends at 9,765,625 cells per side. The real input has 19×19 rooms, so it ends at 19¹⁰ ≈ 6·10¹² cells per side, about <strong>3.8·10²⁵ cells</strong> in total. Brute force is out.</p>
+</section>
+
+<section class="reveal" id="s3">
+  <h2><span class="num">3.</span>Look closer: every room has just 4 doors</h2>
+  <p>A quick look at the data turned up the key fact. Every floor plan has <strong>exactly one door per side, at the exact midpoint</strong>. That's true for all 4 example rooms and all 36 rooms in the real input. Nothing else connects one room to its neighbours, so a room is really a small graph: 4 door nodes, with edges weighted by the BFS distance inside the room.</p>
+  <div class="rooms" id="rooms"></div>
+</section>
+
+<section class="reveal">
+  <h2><span class="num">4.</span>Climb the levels</h2>
+  <p>A room that has been expanded once is a 5×5 grid of 4-door rooms. Run Dijkstra over those <strong>100 door nodes</strong>, from the left midpoint to the other three midpoints, and you get a new 4-door graph for the bigger room. Do that for every room type and you have the next level up. The picture is <em>the same at every depth</em>; only the weights grow.</p>
+  <div class="card">
+    <div class="stage"><canvas class="view" id="lvlCanvas" width="540" height="540"></canvas></div>
+    <div class="controls">
+      <span>depth</span><input type="range" id="lvlSlider" min="0" max="8" value="0"><span class="big" id="lvlVal">0</span>
+      <button id="lvlPlay">▶ Run Dijkstra</button>
+    </div>
+    <div class="caption" id="lvlCaption"></div>
+    <p class="dim" style="text-align:center;font-size:.8rem">Hover over a tile to see its 4-door distances at that depth.</p>
+  </div>
+  <p>At depth 0 the tiles are plain floor plans and Dijkstra finds <strong>40</strong>, the same as the cell-by-cell BFS in section 1. Each extra level is 4 room types × 4 starting doors × 100 nodes. All eight levels together come to a few thousand node visits. Compare that with 10¹⁴ cells.</p>
+</section>
+
+<section class="reveal">
+  <h2><span class="num">5.</span>How the answer grows</h2>
+  <div class="card">
+    <table class="growth" id="growth">
+      <tr><th>depth</th><th>cells per side</th><th>T: L→R</th><th>÷ side</th><th class="bar" style="text-align:left">log scale</th></tr>
+    </table>
+  </div>
+</section>
+
+<section class="reveal">
+  <h2><span class="num">6.</span>The code</h2>
+  <details>
+    <summary>The F# code</summary>
+<pre><code><span class="kw">type</span> <span class="ty">Port</span> = L | R | T | B
+<span class="cm">/// Shortest distances between a room's side-midpoint doors.</span>
+<span class="kw">type</span> <span class="ty">RoomGraph</span> = <span class="ty">Map</span>&lt;<span class="ty">Port</span> * <span class="ty">Port</span>, int64&gt;
+
+<span class="cm">/// The frontier is a Set ordered by (distance, node): a persistent priority queue.</span>
+<span class="kw">let</span> dijkstra (neighbours: 'a -&gt; ('a * int64) list) (start: 'a) : <span class="ty">Map</span>&lt;'a, int64&gt; =
+    <span class="kw">let</span> relax d (frontier, dist) (next, w) =
+        <span class="kw">match</span> Map.tryFind next dist <span class="kw">with</span>
+        | Some old <span class="kw">when</span> old &lt;= d + w -&gt; frontier, dist
+        | old -&gt;
+            <span class="kw">let</span> frontier = old |&gt; Option.fold (<span class="kw">fun</span> f o -&gt; Set.remove (o, next) f) frontier
+            Set.add (d + w, next) frontier, Map.add next (d + w) dist
+    <span class="kw">let rec</span> go frontier dist =
+        <span class="kw">if</span> Set.isEmpty frontier <span class="kw">then</span> dist
+        <span class="kw">else</span>
+            <span class="kw">let</span> d, node <span class="kw">as</span> closest = Set.minElement frontier
+            neighbours node |&gt; List.fold (relax d) (Set.remove closest frontier, dist) ||&gt; go
+    go (Set.singleton (0L, start)) (Map.ofList [ start, 0L ])
+
+<span class="cm">/// A recursively deployed room, treated as a grid of 4-door rooms crossed only through their midpoints.</span>
+<span class="kw">let</span> compositeGraph (graphs: <span class="ty">Map</span>&lt;char, <span class="ty">RoomGraph</span>&gt;) (template: string[]) =
+    <span class="kw">let</span> n = template.Length
+    <span class="kw">let</span> neighbours (r, c, p) =
+        <span class="kw">let</span> inside =
+            graphs[template[r][c]] |&gt; Map.toList
+            |&gt; List.choose (<span class="kw">fun</span> ((a, b), w) -&gt; <span class="kw">if</span> a = p <span class="kw">then</span> Some((r, c, b), w) <span class="kw">else</span> None)
+        <span class="kw">let</span> across =
+            <span class="kw">match</span> p <span class="kw">with</span>
+            | R <span class="kw">when</span> c + 1 &lt; n -&gt; [ (r, c + 1, L), 1L ]
+            | L <span class="kw">when</span> c &gt; 0 -&gt; [ (r, c - 1, R), 1L ]
+            | B <span class="kw">when</span> r + 1 &lt; n -&gt; [ (r + 1, c, T), 1L ]
+            | T <span class="kw">when</span> r &gt; 0 -&gt; [ (r - 1, c, B), 1L ]
+            | _ -&gt; []
+        inside @ across
+    graphBetweenDoors neighbours (<span class="kw">fun</span> p -&gt; <span class="kw">let</span> r, c = door n p <span class="kw">in</span> r, c, p)
+
+<span class="kw">let</span> levelUp rooms graphs = rooms |&gt; Map.map (<span class="kw">fun</span> _ room -&gt; compositeGraph graphs room.Recursive)
+
+<span class="kw">let</span> solve depth lines =
+    <span class="kw">let</span> rooms = parse lines
+    <span class="kw">let</span> mundane = rooms |&gt; Map.map (<span class="kw">fun</span> _ room -&gt; mundaneGraph room.Mundane)
+    <span class="kw">let</span> graphs = [ 0..depth ] |&gt; List.fold (<span class="kw">fun</span> g _ -&gt; levelUp rooms g) mundane
+    graphs['T'][(L, R)]</code></pre>
+  </details>
+</section>
+
+<section class="finale reveal" id="finale">
+  <div class="stars"><span>★</span><span>★</span><span>★</span></div>
+  <p class="dim">example, 8 expansions, 9,765,625 × 9,765,625 cells</p>
+  <div class="answer" id="answer">0</div>
+  <p>steps, from the 4-door graph of a single room.</p>
+  <button id="boom">🎆 Launch more fireworks</button>
+  <p class="dim" style="margin-top:2rem">That's a wrap on 2026. Merry Christmas! 🎄</p>
+</section>
+
+<script>
+/* ======================= core (pure, node-testable) ======================= */
+const EXAMPLE = `Room "T":
+
+92tt9
+2929t
+TTt2T
+ttt29
+99t9t
+
+##.##
+##..#
+..#..
+#...#
+##.##
+
+
+Room "t":
+
+t9tt9
+9t2tt
+t9t9t
+tt22t
+9tt29
+
+##.##
+##..#
+..#..
+#..##
+##.##
+
+
+Room "9":
+
+92229
+ttt9t
+t2ttt
+t9t29
+9tt9t
+
+##.##
+###.#
+..#..
+#.###
+##.##
+
+
+Room "2":
+
+92299
+222t2
+222t2
+9t222
+29229
+
+##.##
+#..##
+..#..
+##..#
+##.##`;
+
+const PORTS = ['L', 'R', 'T', 'B'];
+
+function parse(txt) {
+  const lines = txt.split('\n').map(s => s.trim()).filter(s => s);
+  const rooms = {};
+  for (let i = 0; i < lines.length;) {
+    const name = lines[i][6], n = lines[i + 1].length;
+    rooms[name] = { rec: lines.slice(i + 1, i + 1 + n), mun: lines.slice(i + 1 + n, i + 1 + 2 * n) };
+    i += 1 + 2 * n;
+  }
+  return rooms;
+}
+
+function door(n, p) {
+  const m = n >> 1;
+  return p === 'L' ? [m, 0] : p === 'R' ? [m, n - 1] : p === 'T' ? [0, m] : [n - 1, m];
+}
+
+class Heap {
+  constructor() { this.a = []; }
+  get size() { return this.a.length; }
+  push(x) { const a = this.a; a.push(x); let i = a.length - 1; while (i > 0) { const p = (i - 1) >> 1; if (a[p][0] <= a[i][0]) break; [a[p], a[i]] = [a[i], a[p]]; i = p; } }
+  pop() {
+    const a = this.a, top = a[0], last = a.pop();
+    if (a.length) { a[0] = last; let i = 0; for (;;) { const l = 2 * i + 1, r = l + 1; let m = i; if (l < a.length && a[l][0] < a[m][0]) m = l; if (r < a.length && a[r][0] < a[m][0]) m = r; if (m === i) break; [a[m], a[i]] = [a[i], a[m]]; i = m; } }
+    return top;
+  }
+}
+
+const key = n => n.join(',');
+
+function dijkstra(starts, neighbours) {
+  const dist = new Map(), prev = new Map(), order = [], h = new Heap();
+  for (const s of starts) { dist.set(key(s), 0); h.push([0, s]); }
+  while (h.size) {
+    const [d, u] = h.pop();
+    if (d !== dist.get(key(u))) continue;
+    order.push([u, d]);
+    for (const [v, w] of neighbours(u)) {
+      const kv = key(v), nd = d + w;
+      if (!(dist.has(kv) && dist.get(kv) <= nd)) { dist.set(kv, nd); prev.set(kv, u); h.push([nd, v]); }
+    }
+  }
+  return { dist, prev, order };
+}
+
+function doorGraph(n, neighbours, doorOf) {
+  const g = {};
+  for (const s of PORTS) {
+    const { dist } = dijkstra([doorOf(s)], neighbours);
+    for (const t of PORTS) if (t !== s && dist.has(key(doorOf(t)))) g[s + t] = dist.get(key(doorOf(t)));
+  }
+  return g;
+}
+
+function cellNeighbours(grid) {
+  const n = grid.length, m = grid[0].length;
+  return ([r, c]) => [[r + 1, c], [r - 1, c], [r, c + 1], [r, c - 1]]
+    .filter(([a, b]) => a >= 0 && b >= 0 && a < n && b < m && grid[a][b] === '.').map(p => [p, 1]);
+}
+
+const mundaneGraph = grid => doorGraph(grid.length, cellNeighbours(grid), p => door(grid.length, p));
+
+function tileNeighbours(graphs, tmpl) {
+  const n = tmpl.length;
+  return ([r, c, p]) => {
+    const out = [];
+    for (const [k, w] of Object.entries(graphs[tmpl[r][c]])) if (k[0] === p) out.push([[r, c, k[1]], w]);
+    if (p === 'R' && c + 1 < n) out.push([[r, c + 1, 'L'], 1]);
+    if (p === 'L' && c > 0) out.push([[r, c - 1, 'R'], 1]);
+    if (p === 'B' && r + 1 < n) out.push([[r + 1, c, 'T'], 1]);
+    if (p === 'T' && r > 0) out.push([[r - 1, c, 'B'], 1]);
+    return out;
+  };
+}
+
+const compositeGraph = (graphs, tmpl) =>
+  doorGraph(tmpl.length, tileNeighbours(graphs, tmpl), p => [...door(tmpl.length, p), p]);
+
+/** levels[k] = 4-door graph of every room after k recursive levels; levels[0] = floor plans. */
+function levels(rooms, max) {
+  const out = [Object.fromEntries(Object.entries(rooms).map(([k, r]) => [k, mundaneGraph(r.mun)]))];
+  for (let k = 1; k <= max; k++)
+    out.push(Object.fromEntries(Object.entries(rooms).map(([name, r]) => [name, compositeGraph(out[k - 1], r.rec)])));
+  return out;
+}
+
+const solve = (rooms, depth) => levels(rooms, depth + 1)[depth + 1]['T'].LR;
+
+/** Trace of Dijkstra over T's template at a given depth: settle order + shortest L→R path. */
+function traceLevel(rooms, graphs) {
+  const tmpl = rooms['T'].rec, n = tmpl.length;
+  const start = [...door(n, 'L'), 'L'], target = [...door(n, 'R'), 'R'];
+  const { dist, prev, order } = dijkstra([start], tileNeighbours(graphs, tmpl));
+  const path = [target];
+  while (key(path[0]) !== key(start)) path.unshift(prev.get(key(path[0])));
+  return { order, path, total: dist.get(key(target)) };
+}
+
+function expandNames(rooms, depth) {
+  let m = rooms['T'].rec;
+  for (let d = 0; d < depth; d++) {
+    const n = m.length * 5, k = 5, next = [];
+    for (let R = 0; R < m.length; R++) for (let i = 0; i < k; i++) {
+      let row = ''; for (const ch of m[R]) row += rooms[ch].rec[i]; next.push(row);
+    }
+    m = next;
+  }
+  return m;
+}
+
+function cellMap(rooms) {
+  const t = rooms['T'].rec, k = t.length;
+  return Array.from({ length: k * k }, (_, R) =>
+    Array.from({ length: k * k }, (_, C) => rooms[t[(R / k) | 0][(C / k) | 0]].mun[R % k][C % k]).join(''));
+}
+
+function cellPath(grid) {
+  const n = grid.length, starts = [];
+  for (let r = 0; r < n; r++) if (grid[r][0] === '.') starts.push([r, 0]);
+  const { dist, prev } = dijkstra(starts, cellNeighbours(grid));
+  let best = null;
+  for (let r = 0; r < n; r++) { const d = dist.get(key([r, n - 1])); if (d !== undefined && (best === null || d < best[1])) best = [[r, n - 1], d]; }
+  const path = [best[0]];
+  while (prev.has(key(path[0]))) path.unshift(prev.get(key(path[0])));
+  return path;
+}
+
+if (typeof module !== 'undefined') module.exports = { parse, solve, levels, traceLevel, cellMap, cellPath, mundaneGraph, expandNames, EXAMPLE };
+
+/* ============================== page ============================== */
+if (typeof document !== 'undefined') {
+  const $ = id => document.getElementById(id);
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const COL = { T: '#ffd700', t: '#00cc00', '9': '#c39bd3', '2': '#5dade2' };
+  const fmt = x => x.toLocaleString('en-US');
+  const rooms = parse(EXAMPLE);
+  const LV = levels(rooms, 9);
+
+  function hiDPI(cv) {
+    const w = cv.width, h = cv.height, r = window.devicePixelRatio || 1;
+    cv.width = w * r; cv.height = h * r; cv.style.width = w + 'px';
+    const ctx = cv.getContext('2d'); ctx.scale(r, r); ctx.W = w; ctx.H = h; return ctx;
+  }
+  const legend = () => Object.entries(COL).map(([k, c]) => `<span class="sw" style="background:${c}"></span>room <code>${k}</code>`).join('');
+
+  /* ---------- tree ---------- */
+  (() => {
+    const rows = ['    ★', '   >o<', '  >>*o<', ' >o<<*>>', '>>*>o<<o<', '    ||'];
+    $('tree').innerHTML = rows.map((r, i) => i === 0 ? r.replace('★', '<span class="star">★</span>')
+      : r.replace(/[o*]/g, m => `<span class="o" style="color:${['#ff5555', '#5dade2', '#ffd700', '#c39bd3'][Math.random() * 4 | 0]}">${m}</span>`)).join('\n');
+  })();
+
+  /* ---------- starfield ---------- */
+  (() => {
+    const cv = $('stars'), ctx = cv.getContext('2d');
+    let stars = [], shoot = null;
+    const resize = () => {
+      cv.width = innerWidth; cv.height = innerHeight;
+      stars = Array.from({ length: Math.round(innerWidth * innerHeight / 6000) }, () => ({
+        x: Math.random() * cv.width, y: Math.random() * cv.height, r: Math.random() * 1.3 + .2, p: Math.random() * 6.28, s: Math.random() * .002 + .0005 }));
+    };
+    resize(); addEventListener('resize', resize);
+    const frame = t => {
+      ctx.clearRect(0, 0, cv.width, cv.height);
+      for (const s of stars) {
+        ctx.globalAlpha = .25 + .75 * Math.abs(Math.sin(s.p + t * s.s));
+        ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, 6.28); ctx.fill();
+      }
+      if (!shoot && Math.random() < .004) shoot = { x: Math.random() * cv.width, y: Math.random() * cv.height * .4, l: 0 };
+      if (shoot) {
+        shoot.l += 1;
+        const x = shoot.x + shoot.l * 9, y = shoot.y + shoot.l * 4;
+        const g = ctx.createLinearGradient(x - 90, y - 40, x, y); g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(1, 'rgba(255,255,220,.9)');
+        ctx.globalAlpha = 1 - shoot.l / 50; ctx.strokeStyle = g; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(x - 90, y - 40); ctx.lineTo(x, y); ctx.stroke();
+        if (shoot.l > 50) shoot = null;
+      }
+      ctx.globalAlpha = 1;
+      if (!reduced) requestAnimationFrame(frame);
+    };
+    requestAnimationFrame(frame);
+  })();
+
+  /* ---------- particles: sparkles, bursts, fireworks ---------- */
+  const FX = (() => {
+    const cv = $('fx'), ctx = cv.getContext('2d'), ps = [];
+    const resize = () => { cv.width = innerWidth; cv.height = innerHeight; };
+    resize(); addEventListener('resize', resize);
+    const star = (x, y, r) => {
+      ctx.beginPath();
+      for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, rr = i % 2 ? r * .3 : r; ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); }
+      ctx.closePath(); ctx.fill();
+    };
+    let running = false;
+    const loop = () => {
+      ctx.clearRect(0, 0, cv.width, cv.height);
+      ctx.globalCompositeOperation = 'lighter';
+      for (let i = ps.length - 1; i >= 0; i--) {
+        const p = ps[i];
+        p.x += p.vx; p.y += p.vy; p.vy += p.g; p.vx *= p.drag; p.vy *= p.drag; p.life--;
+        if (p.life <= 0) { ps.splice(i, 1); if (p.rocket) burst(p.x, p.y, 90, null, 6); continue; }
+        const a = Math.min(1, p.life / p.max * 1.5);
+        ctx.globalAlpha = a; ctx.fillStyle = p.c;
+        if (p.rocket) { ctx.beginPath(); ctx.arc(p.x, p.y, 2.5, 0, 6.28); ctx.fill(); spark(p.x, p.y, 1, ['#ffcc66']); }
+        else star(p.x, p.y, p.r * (p.twinkle ? .6 + .4 * Math.sin(p.life * .5) : 1));
+      }
+      ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+      if (ps.length) requestAnimationFrame(loop); else { running = false; ctx.clearRect(0, 0, cv.width, cv.height); }
+    };
+    const kick = () => { if (!running) { running = true; requestAnimationFrame(loop); } };
+    const PAL = ['#ffd700', '#ffff66', '#00cc00', '#c39bd3', '#5dade2', '#ff79c6', '#ffffff'];
+    function spark(x, y, n = 1, cols = PAL) {
+      if (reduced) return;
+      for (let i = 0; i < n; i++) ps.push({ x, y, vx: (Math.random() - .5) * 1.2, vy: (Math.random() - .5) * 1.2 + .3, g: .02, drag: .98,
+        life: 40 + Math.random() * 25, max: 60, r: 2 + Math.random() * 3, c: cols[Math.random() * cols.length | 0], twinkle: true });
+      kick();
+    }
+    function burst(x, y, n = 40, cols, speed = 4) {
+      if (reduced) return;
+      const hue = cols || [PAL[Math.random() * PAL.length | 0], '#ffffff'];
+      for (let i = 0; i < n; i++) {
+        const a = Math.random() * 6.28, v = speed * (.3 + Math.random() * .7);
+        ps.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, g: .06, drag: .975, life: 50 + Math.random() * 40, max: 90, r: 2 + Math.random() * 3, c: hue[Math.random() * hue.length | 0], twinkle: Math.random() < .5 });
+      }
+      kick();
+    }
+    function rocket(x) {
+      if (reduced) return;
+      const h = innerHeight;
+      ps.push({ x: x ?? innerWidth * (.15 + Math.random() * .7), y: h, vx: (Math.random() - .5) * 1.5, vy: -(h * .012 + Math.random() * 4), g: .12, drag: 1, life: 40 + Math.random() * 15, max: 60, r: 2, c: '#ffcc66', rocket: true });
+      kick();
+    }
+    const at = (el, fx, fy) => { const b = el.getBoundingClientRect(); return [b.left + b.width * fx, b.top + b.height * fy]; };
+    addEventListener('click', e => { if (e.target.tagName !== 'BUTTON' && e.target.tagName !== 'INPUT') burst(e.clientX, e.clientY, 25, null, 3); });
+    return { spark, burst, rocket, at };
+  })();
+
+  /* ---------- scroll reveals ---------- */
+  const onVisible = (el, fn) => new IntersectionObserver((es, o) => es.forEach(e => { if (e.isIntersecting) { fn(); o.disconnect(); } }), { threshold: .25 }).observe(el);
+  document.querySelectorAll('.reveal').forEach(el => onVisible(el, () => el.classList.add('visible')));
+
+  /* ---------- 1. cell-level BFS ---------- */
+  (() => {
+    const ctx = hiDPI($('cellCanvas')), grid = cellMap(rooms), path = cellPath(grid), n = grid.length;
+    const cs = 20, off = 10, t = rooms['T'].rec;
+    $('legend1').innerHTML = legend();
+    let start = null, done = false;
+    const draw = now => {
+      const elapsed = start === null ? 0 : (now - start) / 1000;
+      const shown = Math.min(path.length, Math.floor(elapsed * 9));
+      ctx.clearRect(0, 0, ctx.W, ctx.H);
+      for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) {
+        ctx.fillStyle = grid[r][c] === '#' ? '#23234a' : '#07070f';
+        ctx.fillRect(off + c * cs, off + r * cs, cs - 1, cs - 1);
+      }
+      for (let R = 0; R < 5; R++) for (let C = 0; C < 5; C++) {
+        const col = COL[t[R][C]];
+        ctx.globalAlpha = .12; ctx.fillStyle = col; ctx.fillRect(off + C * 5 * cs, off + R * 5 * cs, 5 * cs - 1, 5 * cs - 1);
+        ctx.globalAlpha = .6; ctx.strokeStyle = col; ctx.lineWidth = 1; ctx.strokeRect(off + C * 5 * cs + .5, off + R * 5 * cs + .5, 5 * cs - 2, 5 * cs - 2);
+        ctx.globalAlpha = .18; ctx.font = 'bold 44px Consolas, monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(t[R][C], off + (C * 5 + 2.5) * cs, off + (R * 5 + 2.5) * cs);
+      }
+      ctx.globalAlpha = 1;
+      for (let i = 0; i < shown; i++) {
+        const [r, c] = path[i], fade = .35 + .65 * (i / Math.max(1, shown - 1));
+        ctx.fillStyle = `rgba(255,215,0,${fade})`; ctx.shadowColor = '#ffd700'; ctx.shadowBlur = 8;
+        ctx.fillRect(off + c * cs + 3, off + r * cs + 3, cs - 7, cs - 7);
+      }
+      ctx.shadowBlur = 0;
+      if (shown > 0) {
+        const [r, c] = path[shown - 1], x = off + c * cs + cs / 2, y = off + r * cs + cs / 2;
+        const g = ctx.createRadialGradient(x, y, 0, x, y, 22); g.addColorStop(0, 'rgba(255,255,255,.95)'); g.addColorStop(1, 'rgba(255,215,0,0)');
+        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, 22, 0, 6.28); ctx.fill();
+        if (Math.random() < .5) { const b = $('cellCanvas').getBoundingClientRect(); FX.spark(b.left + x * b.width / ctx.W, b.top + y * b.height / ctx.H, 1); }
+      }
+      $('cellSteps').textContent = Math.max(0, shown - 1);
+      if (shown === path.length && !done) {
+        done = true; const [r, c] = path[shown - 1]; const b = $('cellCanvas').getBoundingClientRect();
+        FX.burst(b.left + (off + c * cs + cs / 2) * b.width / ctx.W, b.top + (off + r * cs + cs / 2) * b.height / ctx.H, 70);
+      }
+      if (!done) requestAnimationFrame(draw);
+    };
+    const play = () => { start = performance.now(); done = false; requestAnimationFrame(draw); };
+    draw(0);
+    $('cellReplay').onclick = play;
+    onVisible($('cellCanvas'), play);
+  })();
+
+  /* ---------- 2. fractal zoom ---------- */
+  (() => {
+    const ctx = hiDPI($('zoomCanvas')), S = 500, maps = [0, 1, 2, 3].map(d => expandNames(rooms, d));
+    const rgb = Object.fromEntries(Object.entries(COL).map(([k, c]) => [k, [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16))]));
+    const images = maps.map(m => {
+      const n = m.length, oc = document.createElement('canvas'); oc.width = n; oc.height = n;
+      const o = oc.getContext('2d'), img = o.createImageData(n, n);
+      for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) {
+        const [R, G, B] = rgb[m[r][c]], i = (r * n + c) * 4, shade = .55 + .45 * (((r * 7 + c * 13) % 5) / 4);
+        img.data[i] = R * shade; img.data[i + 1] = G * shade; img.data[i + 2] = B * shade; img.data[i + 3] = 255;
+      }
+      o.putImageData(img, 0, 0); return oc;
+    });
+    let from = 0, to = 0, t0 = 0;
+    const tween = (el, target) => {
+      const s = el._v ?? target, st = performance.now();
+      const step = now => { const k = Math.min(1, (now - st) / 700), e = 1 - Math.pow(1 - k, 3); el._v = s + (target - s) * e;
+        el.textContent = target > 1e15 ? '~' + el._v.toExponential(2) : fmt(Math.round(el._v)); if (k < 1) requestAnimationFrame(step); };
+      requestAnimationFrame(step);
+    };
+    const draw = now => {
+      const k = Math.min(1, (now - t0) / 700);
+      ctx.imageSmoothingEnabled = false;
+      ctx.clearRect(0, 0, S, S);
+      ctx.globalAlpha = 1; ctx.drawImage(images[Math.min(from, 3)], 0, 0, S, S);
+      ctx.globalAlpha = k; ctx.drawImage(images[Math.min(to, 3)], 0, 0, S, S);
+      ctx.globalAlpha = 1;
+      if (to > 3) {
+        ctx.fillStyle = `rgba(10,10,22,${.55 * k})`; ctx.fillRect(0, 0, S, S);
+        ctx.fillStyle = '#ffd700'; ctx.font = '20px Consolas, monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.shadowColor = '#ffd700'; ctx.shadowBlur = 12;
+        ctx.fillText(`each pixel now hides ${fmt(5 ** (to - 3))}×${fmt(5 ** (to - 3))} rooms`, S / 2, S / 2); ctx.shadowBlur = 0;
+      } else {
+        const n = maps[to].length;
+        if (n <= 125) { ctx.globalAlpha = (1 - k) * .9; ctx.strokeStyle = '#fff'; ctx.lineWidth = 1;
+          for (let i = 0; i <= n; i += 1) { const p = i * S / n; ctx.beginPath(); ctx.moveTo(p, 0); ctx.lineTo(p, S); ctx.moveTo(0, p); ctx.lineTo(S, p); ctx.stroke(); }
+          ctx.globalAlpha = 1; }
+        if (to === 0) { ctx.fillStyle = 'rgba(0,0,0,.55)'; ctx.font = 'bold 54px Consolas, monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          for (let r = 0; r < 5; r++) for (let c = 0; c < 5; c++) ctx.fillText(maps[0][r][c], (c + .5) * 100, (r + .5) * 100); }
+      }
+      if (k < 1) requestAnimationFrame(draw);
+    };
+    const set = d => {
+      from = to; to = d; t0 = performance.now(); requestAnimationFrame(draw);
+      $('zoomVal').textContent = d;
+      const rooms = 5 ** (d + 1), side = rooms * 5, total = side * side;
+      tween($('stRooms'), rooms); tween($('stSide'), side); tween($('stTotal'), total);
+      $('stTotalBox').classList.toggle('bad', total > 1e8);
+      $('zoomCaption').innerHTML = d === 0 ? 'The starting map: room T\'s own template.'
+        : d < 8 ? `${d} expansion${d > 1 ? 's' : ''}: every name became a 5×5 block of names.`
+        : '<span class="big">8 expansions.</span> This is the map you have to solve. 10¹⁴ cells.';
+      if (d > 0) { const [x, y] = FX.at($('zoomCanvas'), Math.random(), Math.random()); FX.burst(x, y, 20 + d * 6); }
+    };
+    $('zoomSlider').oninput = e => set(+e.target.value);
+    set(0);
+  })();
+
+  /* ---------- 3. 4-door rooms ---------- */
+  (() => {
+    const cs = 30, pad = 28, size = cs * 5 + pad * 2, mid = pad + cs * 2.5;
+    const pt = { L: [pad, mid], R: [pad + cs * 5, mid], T: [mid, pad], B: [mid, pad + cs * 5] };
+    const notes = { T: 'Connects all 4 doors. Left to right takes 6 steps.', t: 'Two separate corridors: R↔T and L↔B.', '9': 'Nothing connects. A dead end at every depth.', '2': 'Two separate corridors: L↔T and R↔B.' };
+    $('rooms').innerHTML = Object.entries(rooms).map(([name, r], ri) => {
+      const g = mundaneGraph(r.mun), col = COL[name];
+      let cells = '';
+      for (let y = 0; y < 5; y++) for (let x = 0; x < 5; x++)
+        cells += `<rect x="${pad + x * cs + 1}" y="${pad + y * cs + 1}" width="${cs - 2}" height="${cs - 2}" rx="3" fill="${r.mun[y][x] === '#' ? '#23234a' : '#07070f'}"/>`;
+      let edges = '', labels = '';
+      PORTS.forEach((a, i) => PORTS.slice(i + 1).forEach(b => {
+        if (!((a + b) in g)) return;
+        const [x1, y1] = pt[a], [x2, y2] = pt[b], cx = pad + cs * 2.5, cy = mid;
+        edges += `<path class="edge" style="color:${col};animation-delay:${ri * .25}s" stroke="${col}" d="M${x1} ${y1} Q${cx} ${cy} ${x2} ${y2}"/>`;
+        const lx = .25 * x1 + .5 * cx + .25 * x2, ly = .25 * y1 + .5 * cy + .25 * y2;
+        labels += `<circle cx="${lx}" cy="${ly}" r="10" fill="#0a0a16" stroke="${col}"/><text x="${lx}" y="${ly + 4}" text-anchor="middle" font-size="12" fill="${col}">${g[a + b]}</text>`;
+      }));
+      const doors = PORTS.map(p => `<circle class="door" cx="${pt[p][0]}" cy="${pt[p][1]}" r="6" fill="${col}" style="filter:drop-shadow(0 0 5px ${col})"/><text x="${pt[p][0] + (p === 'L' ? -16 : p === 'R' ? 16 : 0)}" y="${pt[p][1] + (p === 'T' ? -10 : p === 'B' ? 18 : 4)}" text-anchor="middle" font-size="11" fill="#888">${p}</text>`).join('');
+      return `<div class="room" style="--c:${col}"><h3>room ${name}</h3><svg viewBox="0 0 ${size} ${size}" width="100%">${cells}${edges}${doors}${labels}</svg><div class="note">${notes[name] || ''}</div></div>`;
+    }).join('');
+  })();
+
+  /* ---------- 4. level-up Dijkstra ---------- */
+  (() => {
+    const cv = $('lvlCanvas'), ctx = hiDPI(cv), tmpl = rooms['T'].rec, n = 5, M = 24, tile = 82, gap = 16;
+    const org = (r, c) => [M + c * (tile + gap), M + r * (tile + gap)];
+    const P = (r, c, p) => { const [x, y] = org(r, c); return p === 'L' ? [x, y + tile / 2] : p === 'R' ? [x + tile, y + tile / 2] : p === 'T' ? [x + tile / 2, y] : [x + tile / 2, y + tile]; };
+    const ctr = (r, c) => { const [x, y] = org(r, c); return [x + tile / 2, y + tile / 2]; };
+    let depth = 0, trace, poly, t0 = null, celebrated = false;
+
+    const quad = (a, c, b, s) => [(1 - s) ** 2 * a[0] + 2 * (1 - s) * s * c[0] + s * s * b[0], (1 - s) ** 2 * a[1] + 2 * (1 - s) * s * c[1] + s * s * b[1]];
+    function buildPoly() {
+      const pts = [];
+      for (let i = 1; i < trace.path.length; i++) {
+        const [r1, c1, p1] = trace.path[i - 1], [r2, c2, p2] = trace.path[i];
+        const a = P(r1, c1, p1), b = P(r2, c2, p2);
+        if (r1 === r2 && c1 === c2) { const c = ctr(r1, c1); for (let s = 0; s <= 1; s += .05) pts.push(quad(a, c, b, s)); }
+        else { pts.push(a, b); }
+      }
+      const cum = [0];
+      for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+      return { pts, cum };
+    }
+    const at = (L) => { const { pts, cum } = poly; let i = cum.findIndex(c => c >= L); if (i <= 0) return pts[0]; const k = (L - cum[i - 1]) / (cum[i] - cum[i - 1] || 1); return [pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * k, pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * k]; };
+
+    function setDepth(d) {
+      depth = d; trace = traceLevel(rooms, LV[d]); poly = buildPoly();
+      $('lvlVal').textContent = d;
+      $('lvlCaption').innerHTML = `Every tile is a <strong>depth-${d === 0 ? '0 floor plan' : (d - 1) + ' room'}</strong>, shrunk to 4 doors.<br>` +
+        `Dijkstra over 100 door nodes: T's left→right = <span class="big">${fmt(trace.total)}</span>` +
+        (d === 0 ? ' (the same 40 as the cell-by-cell BFS!)' : '') + '.';
+      t0 = null; draw(0);
+    }
+
+    function draw(now) {
+      const g = LV[depth], maxD = trace.order[trace.order.length - 1][1];
+      const el = t0 === null ? 1e9 : (now - t0) / 1000;
+      const wave = t0 === null ? -1 : Math.min(1, el / 2.2) * maxD;
+      const pathK = t0 === null ? 0 : Math.max(0, Math.min(1, (el - 2.4) / 1.6));
+      ctx.clearRect(0, 0, ctx.W, ctx.H);
+      for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) {
+        const ch = tmpl[r][c], col = COL[ch], [x, y] = org(r, c);
+        ctx.fillStyle = '#0d0d1c'; ctx.strokeStyle = col; ctx.globalAlpha = 1; ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.roundRect(x, y, tile, tile, 8); ctx.fill(); ctx.globalAlpha = .55; ctx.stroke();
+        ctx.globalAlpha = .13; ctx.fillStyle = col; ctx.font = 'bold 50px Consolas, monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(ch, x + tile / 2, y + tile / 2 + 2);
+        ctx.globalAlpha = .45; ctx.strokeStyle = col; ctx.lineWidth = 2;
+        for (const k in g[ch]) if (k[0] < k[1]) { const a = P(r, c, k[0]), b = P(r, c, k[1]), m = ctr(r, c); ctx.beginPath(); ctx.moveTo(...a); ctx.quadraticCurveTo(...m, ...b); ctx.stroke(); }
+      }
+      ctx.globalAlpha = .4; ctx.strokeStyle = '#888'; ctx.lineWidth = 2;
+      for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) {
+        if (c + 1 < n) { ctx.beginPath(); ctx.moveTo(...P(r, c, 'R')); ctx.lineTo(...P(r, c + 1, 'L')); ctx.stroke(); }
+        if (r + 1 < n) { ctx.beginPath(); ctx.moveTo(...P(r, c, 'B')); ctx.lineTo(...P(r + 1, c, 'T')); ctx.stroke(); }
+      }
+      ctx.globalAlpha = 1;
+      const settled = new Map(trace.order.map(([u, d]) => [key(u), d]));
+      for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) for (const p of PORTS) {
+        const d = settled.get(key([r, c, p])), [x, y] = P(r, c, p);
+        const lit = d !== undefined && d <= wave;
+        ctx.fillStyle = lit ? '#5dffb0' : d === undefined ? '#3a2030' : '#333';
+        if (lit) { const age = (wave - d) / maxD; ctx.shadowColor = '#5dffb0'; ctx.shadowBlur = 12 * Math.max(0, 1 - age * 4) + 2; }
+        ctx.beginPath(); ctx.arc(x, y, lit ? 4.5 : 3.5, 0, 6.28); ctx.fill(); ctx.shadowBlur = 0;
+        if (lit && wave - d < maxD * .05) { ctx.globalAlpha = .5; ctx.strokeStyle = '#5dffb0'; ctx.beginPath(); ctx.arc(x, y, 4 + (wave - d) / maxD * 260, 0, 6.28); ctx.stroke(); ctx.globalAlpha = 1; }
+      }
+      if (pathK > 0) {
+        const L = poly.cum[poly.cum.length - 1] * pathK;
+        ctx.strokeStyle = '#ffd700'; ctx.lineWidth = 5; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.shadowColor = '#ffd700'; ctx.shadowBlur = 16;
+        ctx.beginPath(); ctx.moveTo(...poly.pts[0]);
+        for (let i = 1; i < poly.pts.length && poly.cum[i] <= L; i++) ctx.lineTo(...poly.pts[i]);
+        ctx.lineTo(...at(L)); ctx.stroke(); ctx.shadowBlur = 0;
+        const head = pathK < 1 ? at(L) : at(((el - 4) * 160) % poly.cum[poly.cum.length - 1]);
+        const grd = ctx.createRadialGradient(...head, 0, ...head, 18); grd.addColorStop(0, '#fff'); grd.addColorStop(1, 'rgba(255,215,0,0)');
+        ctx.fillStyle = grd; ctx.beginPath(); ctx.arc(...head, 18, 0, 6.28); ctx.fill();
+        if (Math.random() < .6) { const b = cv.getBoundingClientRect(); FX.spark(b.left + head[0] * b.width / ctx.W, b.top + head[1] * b.height / ctx.H, 1); }
+        if (pathK === 1 && !celebrated) {
+          celebrated = true; const e = poly.pts[poly.pts.length - 1], b = cv.getBoundingClientRect();
+          FX.burst(b.left + e[0] * b.width / ctx.W, b.top + e[1] * b.height / ctx.H, 80);
+        }
+      }
+      const s = P(2, 0, 'L'), e = P(2, 4, 'R');
+      ctx.fillStyle = '#ffd700'; ctx.font = '12px Consolas, monospace'; ctx.textAlign = 'center';
+      ctx.fillText('in', s[0] - 12, s[1] - 10); ctx.fillText('out', e[0] + 12, e[1] - 10);
+      if (t0 !== null && el < 12) requestAnimationFrame(draw);
+    }
+    const play = () => { celebrated = false; t0 = performance.now(); requestAnimationFrame(draw); };
+    $('lvlSlider').oninput = e => setDepth(+e.target.value);
+    $('lvlPlay').onclick = play;
+    setDepth(0);
+    onVisible(cv, play);
+
+    const tip = $('tip');
+    cv.addEventListener('mousemove', e => {
+      const b = cv.getBoundingClientRect(), x = (e.clientX - b.left) * ctx.W / b.width, y = (e.clientY - b.top) * ctx.H / b.height;
+      const c = Math.floor((x - M) / (tile + gap)), r = Math.floor((y - M) / (tile + gap));
+      const [ox, oy] = org(r, c);
+      if (r < 0 || c < 0 || r >= n || c >= n || x > ox + tile || y > oy + tile) { tip.style.opacity = 0; return; }
+      const ch = tmpl[r][c], g = LV[depth][ch];
+      const pairs = Object.entries(g).filter(([k]) => k[0] < k[1]).map(([k, w]) => `  ${k[0]}↔${k[1]}  ${fmt(w)}`);
+      tip.textContent = `room ${ch}, ${depth === 0 ? 'floor plan' : 'after ' + (depth - 1) + ' expansion' + (depth === 2 ? '' : 's')}\n` + (pairs.length ? pairs.join('\n') : '  (no connections)');
+      tip.style.left = e.clientX + 14 + 'px'; tip.style.top = e.clientY + 14 + 'px'; tip.style.opacity = 1;
+    });
+    cv.addEventListener('mouseleave', () => tip.style.opacity = 0);
+  })();
+
+  /* ---------- 5. growth table ---------- */
+  (() => {
+    const tbl = $('growth'), rows = [];
+    for (let d = 0; d <= 8; d++) {
+      const side = 5 ** (d + 2), a = LV[d + 1]['T'].LR;
+      const tr = document.createElement('tr'); if (d === 8) tr.className = 'hit';
+      tr.innerHTML = `<td>${d}</td><td>${fmt(side)}</td><td>${fmt(a)}</td><td>${(a / side).toFixed(4)}</td><td class="bar"><div class="b"></div></td>`;
+      tbl.appendChild(tr); rows.push([tr.querySelector('.b'), Math.log10(a) / Math.log10(LV[9]['T'].LR)]);
+    }
+    onVisible(tbl, () => rows.forEach(([b, w], i) => setTimeout(() => { b.style.width = (w * 100) + '%'; }, i * 120)));
+  })();
+
+  /* ---------- finale ---------- */
+  (() => {
+    const target = solve(rooms, 8), el = $('answer');
+    const show = () => {
+      const st = performance.now();
+      const step = now => {
+        const k = Math.min(1, (now - st) / 2500), e = 1 - Math.pow(1 - k, 4);
+        el.textContent = fmt(Math.round(target * e));
+        if (k < 1) requestAnimationFrame(step);
+        else { const [x, y] = FX.at(el, .5, .5); FX.burst(x, y, 160, null, 7); for (let i = 0; i < 6; i++) setTimeout(() => FX.rocket(), 300 + i * 350); }
+      };
+      requestAnimationFrame(step);
+    };
+    onVisible($('finale'), show);
+    $('boom').onclick = () => { for (let i = 0; i < 8; i++) setTimeout(() => FX.rocket(), i * 220); };
+  })();
+}
+</script>
+</body>
+</html>
